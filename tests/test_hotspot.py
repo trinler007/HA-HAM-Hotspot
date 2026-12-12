@@ -2,11 +2,13 @@
 
 from datetime import datetime, timezone
 from http.client import HTTPConnection
+import importlib
 import json
 from pathlib import Path
-import runpy
 import socket
+import sys
 import threading
+from types import ModuleType
 import unittest
 from unittest.mock import patch
 
@@ -14,8 +16,10 @@ from agent.dmr import Relay, homebrew_frame, sms_bursts
 from agent.hotspot_agent import Agent, AgentServer
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL = runpy.run_path(str(ROOT / "custom_components" / "dmr_hotspot" / "model.py"))
-normalize = MODEL["normalize"]
+package = ModuleType("_wpsd_test")
+package.__path__ = [str(ROOT / "custom_components" / "dmr_hotspot")]
+sys.modules[package.__name__] = package
+normalize = importlib.import_module("_wpsd_test.model").normalize
 NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
 
 
@@ -48,6 +52,27 @@ class WPSDTest(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
                 normalize(raw)
         self.assertEqual(normalize([]).count, 0)
+
+    def test_infers_country_for_a_duplex_response_without_country_fields(self):
+        data = normalize([
+            heard(1, "AG0X", "11:59:59", ""),
+            {**heard(2, "DG1SR/P", "11:59:56", "4"), "country": "Unknown"},
+            {"mode": "POCSAG", "callsign": "DAPNET"},
+        ], now=NOW)
+        self.assertEqual(data.current[0].attributes()["country_code"], "US")
+        self.assertEqual(data.last[1].attributes()["country_code"], "DE")
+        self.assertTrue(data.last[1].attributes()["country_inferred"])
+        self.assertNotIn("country", data.last[1].attributes())
+        self.assertNotIn("country_code", data.pocsag.attributes())
+
+    def test_uses_explicit_country_code_and_skips_ambiguous_calls(self):
+        data = normalize([
+            {**heard(1, "AG0X", "11:59:59", "1"), "country_code": "ca"},
+            heard(2, "VP8ABC", "11:59:56", "4"),
+        ], now=NOW)
+        self.assertEqual(data.last[0].attributes()["country_code"], "CA")
+        self.assertNotIn("country_inferred", data.last[0].attributes())
+        self.assertNotIn("country_code", data.last[1].attributes())
 
 
 class CodecTest(unittest.TestCase):

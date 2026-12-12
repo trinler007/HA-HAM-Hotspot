@@ -8,6 +8,7 @@ const LABELS = {
     noCall: "Noch kein Ruf", noPage: "Noch keine Aussendung", page: "Aussendung",
     target: "Ziel", source: "Quelle", duration: "Dauer", loss: "Paketverlust",
     heard: "Gehört", lastPage: "Letzte Aktivität", net: "Netz", rf: "Funk", country: "Land",
+    inferred: "Aus Rufzeichenpräfix abgeleitet",
   },
   en: {
     active: "Active", last: "Last call", ready: "Ready", offline: "Offline",
@@ -15,6 +16,7 @@ const LABELS = {
     noCall: "No calls yet", noPage: "No page yet", page: "Transmission",
     target: "Target", source: "Source", duration: "Duration", loss: "Packet loss",
     heard: "Heard", lastPage: "Last activity", net: "Network", rf: "RF", country: "Country",
+    inferred: "Inferred from callsign prefix",
   },
 };
 const SUFFIXES = {
@@ -202,9 +204,9 @@ function localizedCountries(language) {
   return countryNames.get(language);
 }
 
-function flag(country, language) {
+function countryCode(country, language) {
   const name = valueOf(country);
-  if (!name) return "";
+  if (!name) return null;
   const key = countryKey(name);
   let code = FLAG_INDEX.has(name.toLowerCase()) ? name.toLowerCase() : COUNTRY_ALIASES.get(key);
   if (!code && typeof Intl.DisplayNames === "function") {
@@ -214,11 +216,29 @@ function flag(country, language) {
       if (code) break;
     }
   }
+  return code || null;
+}
+
+function countryDisplay(call, language, words) {
+  const providedName = valueOf(call?.country);
+  const providedCode = countryCode(providedName, language);
+  const fallbackCode = valueOf(call?.country_code).toLowerCase();
+  const code = providedCode ?? (FLAG_INDEX.has(fallbackCode) ? fallbackCode : null);
+  const localName = code && code.length === 2 && typeof Intl.DisplayNames === "function"
+    ? new Intl.DisplayNames(language || "en", { type: "region", fallback: "none" }).of(code.toUpperCase())
+    : null;
+  const name = providedName || localName || (code ? code.toUpperCase() : "");
+  const label = !providedCode && call?.country_inferred && code
+    ? (localName || code.toUpperCase()) + " · " + words.inferred : name;
+  return { code, name, label };
+}
+
+function flag({ code, label }) {
   if (!code) return "";
   const index = FLAG_INDEX.get(code);
   const x = (index % FLAG_GRID_SIZE) * 100 / (FLAG_GRID_SIZE - 1);
   const y = Math.floor(index / FLAG_GRID_SIZE) * 100 / (FLAG_GRID_SIZE - 1);
-  return '<span class="flag" aria-hidden="true" style="background-position:'
+  return '<span class="flag" aria-hidden="true" title="' + escapeHTML(label) + '" style="background-position:'
     + x + "% " + y + '%"></span>';
 }
 
@@ -248,12 +268,13 @@ function timeslot(number, current, last, words, formatTime, language) {
   const duration = valueOf(call?.duration);
   const seconds = /^\d+(?:[.,]\d+)?$/.test(duration) ? duration + " s" : duration;
   const source = sourceLabel(call?.source, words);
-  const identity = [valueOf(call?.name), valueOf(call?.country)].filter(Boolean);
+  const country = countryDisplay(call, language, words);
+  const identity = [valueOf(call?.name), country.name].filter(Boolean);
   return '<section class="slot ' + phase + '" aria-labelledby="slot-' + number + '">'
     + '<header><h3 id="slot-' + number + '">DMR <span>TS' + number + '</span></h3>'
     + '<span class="phase"><i aria-hidden="true"></i>' + phaseText + '</span></header>'
     + '<div class="identity"><div class="call-heading"><p class="callsign' + (call ? "" : " empty") + '">'
-    + escapeHTML(call?.callsign ?? words.noCall) + "</p>" + flag(call?.country, language) + "</div>"
+    + escapeHTML(call?.callsign ?? words.noCall) + "</p>" + flag(country) + "</div>"
     + (identity.length ? '<p class="operator">' + identity.map(escapeHTML).join(" · ") + "</p>" : "")
     + "</div><dl>"
     + datum(words.target, call?.talkgroup)
@@ -277,12 +298,13 @@ function sourceLabel(source, words) {
 function pageActivity(call, words, formatTime, language) {
   // Many WPSD versions put "DAPNET" in the callsign for every page, including local ones.
   const label = call?.callsign && !/^dapnet$/i.test(call.callsign) ? call.callsign : words.page;
+  const country = countryDisplay(call, language, words);
   return '<section class="pager" aria-labelledby="pager-heading">'
     + '<div><h3 id="pager-heading">POCSAG</h3><span class="pager-label">' + words.lastPage
     + '</span></div><div class="call-heading"><p' + (call ? "" : ' class="empty"') + '>'
-    + escapeHTML(call ? label : words.noPage) + '</p>' + flag(call?.country, language) + '</div><dl>'
+    + escapeHTML(call ? label : words.noPage) + '</p>' + flag(country) + '</div><dl>'
     + datum(words.target, call?.talkgroup)
-    + datum(words.country, call?.country)
+    + datum(words.country, country.name)
     + datum(words.heard, formatTime(callTime(call?.timestamp)))
     + "</dl></section>";
 }

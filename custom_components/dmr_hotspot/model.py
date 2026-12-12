@@ -4,12 +4,14 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import re
 
+from .dxcc_prefixes import country_from_callsign
+
 SLOT_RE = re.compile(r"DMR\s+(?:SLOT\s*|TS\s*)?([12])", re.IGNORECASE)
 ACTIVE_MAX_AGE = timedelta(minutes=3)
 CALL_FIELDS = {
     "callsign": ("callsign",),
     "name": ("name",),
-    "country": ("country",),
+    "country": ("country", "country_name"),
     "mode": ("mode",),
     "network": ("network",),
     "talkgroup": ("target", "talkgroup"),
@@ -39,6 +41,14 @@ def number(value):
         return None
 
 
+def country_text(value):
+    """Discard placeholders used in some WPSD responses."""
+    value = text(value)
+    if value and value.casefold() not in {"unknown", "unbekannt", "n/a", "none", "null", "0"}:
+        return value
+    return None
+
+
 @dataclass(frozen=True)
 class Call:
     """One WPSD API record."""
@@ -47,6 +57,8 @@ class Call:
     slot: int | None
     started: datetime | None
     completed: bool
+    country_code: str | None = None
+    country_inferred: bool = False
 
     @property
     def callsign(self):
@@ -56,6 +68,10 @@ class Call:
         attributes = {key: value for key, value in self.fields.items() if value is not None}
         if self.slot is not None:
             attributes["slot"] = self.slot
+        if self.country_code:
+            attributes["country_code"] = self.country_code
+            if self.country_inferred:
+                attributes["country_inferred"] = True
         return attributes
 
 
@@ -99,6 +115,10 @@ def normalize(raw, previous=None, now=None):
         fields["ber"] = number(fields["ber"])
         if not fields["mode"] or not fields["callsign"]:
             continue
+        fields["country"] = next(
+            (value for key in CALL_FIELDS["country"] if (value := country_text(row.get(key)))),
+            None,
+        )
         slot_match = SLOT_RE.fullmatch(fields["mode"])
         slot_value = text(row.get("slot")) or text(row.get("timeslot"))
         slot = int(slot_match[1]) if slot_match else (
@@ -115,7 +135,16 @@ def normalize(raw, previous=None, now=None):
         completed = duration is not None and duration.lower() not in {
             "active", "tx", "transmitting", "receiving",
         }
-        calls.append(Call(fields, slot, started, completed))
+        code = next(
+            (value.upper() for key in ("country_code", "countrycode", "iso2")
+             if (value := text(row.get(key))) and re.fullmatch(r"[a-zA-Z]{2}", value)
+             and value.upper() not in {"XX", "ZZ"}),
+            None,
+        )
+        inferred = not code and slot is not None
+        if inferred:
+            code = country_from_callsign(fields["callsign"])
+        calls.append(Call(fields, slot, started, completed, code, bool(inferred and code)))
 
     current = []
     last = []

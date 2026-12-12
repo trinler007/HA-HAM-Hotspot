@@ -9,6 +9,8 @@ Eine lokale Integration für einen oder mehrere WPSD-Hotspots mit MMDVM Dual Hat
 3. Für jeden weiteren Hotspot erneut eine Integration hinzufügen und einen eigenen Namen vergeben. Die Standardbezeichnung **DMR Hotspot** erzeugt bei einer frischen Einrichtung üblicherweise die Entitäts-IDs `sensor.dmr_hotspot_…`.
 4. Das Abfrageintervall lässt sich unter **Konfigurieren** einstellen. Es beträgt standardmäßig fünf Sekunden.
 
+Ab Home Assistant 2026.3 erscheint das gelbe **HOTSPOT**-Icon unter **Geräte & Dienste**. Die Integration liefert das Icon lokal über den von Home Assistant vorgesehenen `brand`-Ordner aus.
+
 Getestete Schnittstelle für die Daten ist `GET /api/?limit=40&names=true&country=true`. Jeder Eintrag wird als eigenes Gerät angelegt und unabhängig abgefragt. Für die Anzeige genügt die native WPSD-API.
 
 ## Sensoren und Dashboards
@@ -25,9 +27,9 @@ Getestete Schnittstelle für die Daten ist `GET /api/?limit=40&names=true&countr
 
 Das Live Caller Board zeigt TS1 und TS2 nebeneinander und auf schmalen Displays untereinander. Ein aktiver Ruf wird hervorgehoben, und seine Dauer zählt vom WPSD-Zeitstempel hoch. Im Leerlauf steht pro Zeitschlitz der letzte abgeschlossene Ruf im Vordergrund. Darunter erscheint die letzte von WPSD gemeldete POCSAG-Aktivität. Rufzeichen, Name, Land, Ziel, Quelle, Dauer, Paketverlust und BER werden angezeigt, soweit die vorhandenen Sensoren diese Werte liefern.
 
-Ab Version 0.1.3 steht neben dem Rufzeichen die Länderflagge, wenn WPSD ein zuordenbares Land liefert. Für POCSAG gilt dieselbe Regel. Die Flaggen werden lokal von Home Assistant geladen. Die Bildvorlagen stammen aus [flag-icons 7.6.0](https://github.com/lipis/flag-icons/tree/v7.6.0) und stehen unter der [MIT-Lizenz](custom_components/dmr_hotspot/frontend/FLAGS-LICENSE.txt).
+Das Board verwendet bevorzugt die Länderangabe von WPSD. Ab Version 0.1.4 kann es bei DMR auch dann eine Flagge zeigen, wenn das Land in der API fehlt. Dazu prüft die Integration das Rufzeichen gegen die lokal enthaltene [DXCC-Präfixtabelle](https://github.com/k0swe/dxcc-json) und verwendet nur eine eindeutige Länderzuordnung. Die Flagge kennzeichnet in diesem Fall das aus dem Rufzeichen abgeleitete Land. Bei POCSAG wird eine Flagge angezeigt, wenn WPSD ein Land liefert. Die Bildvorlagen stammen aus [flag-icons 7.6.0](https://github.com/lipis/flag-icons/tree/v7.6.0) und stehen unter der [MIT-Lizenz](custom_components/dmr_hotspot/frontend/FLAGS-LICENSE.txt).
 
-1. Integration auf Version 0.1.3 oder höher aktualisieren und Home Assistant neu starten.
+1. Integration auf Version 0.1.4 oder höher aktualisieren und Home Assistant neu starten.
 2. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/ham-radio-hotspot/caller-board.js` als **JavaScript-Modul** hinzufügen. Wenn Ressourcen per YAML verwaltet werden, dieselbe URL in `lovelace.resources` mit `type: module` eintragen.
 3. Für eine eigene Vollbreitenansicht die Datei [live-caller-board.yaml](examples/live-caller-board.yaml) in den Rohkonfigurationseditor eines neuen Dashboards übernehmen. In einem vorhandenen Dashboard lässt sich die Karte auch einzeln im Karteneditor unter **Manuell** einfügen:
 
@@ -38,6 +40,8 @@ entity_prefix: sensor.dmr_hotspot
 ```
 
 Für einen weiteren Hotspot eine zweite Karte mit dem Präfix seiner Entitäten erstellen. Wenn die Entitäten individuell umbenannt wurden, können ihre IDs unter `entities` angegeben werden. Die Schlüssel sind `status`, `ts1_current`, `ts1_last`, `ts2_current`, `ts2_last` und `pocsag`.
+
+Wenn nach einem Update bereits geladene Dashboard-Dateien weiterverwendet werden, die vorhandene Ressourcen-URL auf `/ham-radio-hotspot/caller-board.js?v=0.1.4` ändern und das Dashboard neu laden.
 
 ## Lokal senden
 
