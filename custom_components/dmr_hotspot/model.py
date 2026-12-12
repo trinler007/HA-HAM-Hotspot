@@ -213,6 +213,9 @@ def merge_activity(base, activity):
              and row.callsign.casefold() == call.callsign.casefold()),
             None,
         )
+        if call is activity.pocsag and base.pocsag and call.started and base.pocsag.started:
+            if abs(call.started - base.pocsag.started) < timedelta(seconds=1):
+                matching = base.pocsag
         if matching is None:
             return call
         fields = dict(call.fields)

@@ -146,6 +146,15 @@ class ActivityTest(unittest.TestCase):
         self.assertEqual(merged.last[1].callsign, "AG0X")
         self.assertEqual(merged.activity_update, "push")
 
+    def test_pushed_page_preserves_metadata_from_same_api_event(self):
+        page = {"mode": "POCSAG", "time_utc": "2026-12-12 11:59:59", "duration": "POCSAG"}
+        api = normalize([{**page, "callsign": "DAPNET", "country": "Deutschland"}])
+        pushed = model.normalize_activity({
+            "current": [None, None], "last": [None, None],
+            "pocsag": {**page, "callsign": "POCSAG", "time_utc": "2026-12-12 11:59:59.2"},
+        })
+        self.assertEqual(model.merge_activity(api, pushed).pocsag.fields["country"], "Deutschland")
+
     def test_authenticated_stream_pushes_start_end_and_rotation(self):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "MMDVM-2026-12-11.log"

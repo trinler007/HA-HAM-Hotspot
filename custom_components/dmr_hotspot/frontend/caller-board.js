@@ -297,7 +297,7 @@ function sourceLabel(source, words) {
 
 function pageActivity(call, words, formatTime, language) {
   // Many WPSD versions put "DAPNET" in the callsign for every page, including local ones.
-  const label = call?.callsign && !/^dapnet$/i.test(call.callsign) ? call.callsign : words.page;
+  const label = call?.callsign && !/^(?:dapnet|pocsag)$/i.test(call.callsign) ? call.callsign : words.page;
   const country = countryDisplay(call, language, words);
   return '<section class="pager" aria-labelledby="pager-heading">'
     + '<div><h3 id="pager-heading">POCSAG</h3><span class="pager-label">' + words.lastPage
