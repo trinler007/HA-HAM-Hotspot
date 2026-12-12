@@ -34,12 +34,10 @@ def integer(minimum, maximum):
 
 async def async_setup(hass, config):
     """Register the optional dashboard resource and the transmit actions."""
+    frontend = Path(__file__).parent / "frontend"
     await hass.http.async_register_static_paths([
-        StaticPathConfig(
-            "/ham-radio-hotspot/caller-board.js",
-            str(Path(__file__).parent / "frontend" / "caller-board.js"),
-            False,
-        ),
+        StaticPathConfig("/ham-radio-hotspot/caller-board.js", str(frontend / "caller-board.js"), False),
+        StaticPathConfig("/ham-radio-hotspot/flags.webp", str(frontend / "flags.webp"), True),
     ])
 
     async def send(call):

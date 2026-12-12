@@ -25,7 +25,9 @@ Getestete Schnittstelle für die Daten ist `GET /api/?limit=40&names=true&countr
 
 Das Live Caller Board zeigt TS1 und TS2 nebeneinander und auf schmalen Displays untereinander. Ein aktiver Ruf wird hervorgehoben, und seine Dauer zählt vom WPSD-Zeitstempel hoch. Im Leerlauf steht pro Zeitschlitz der letzte abgeschlossene Ruf im Vordergrund. Darunter erscheint die letzte von WPSD gemeldete POCSAG-Aktivität. Rufzeichen, Name, Land, Ziel, Quelle, Dauer, Paketverlust und BER werden angezeigt, soweit die vorhandenen Sensoren diese Werte liefern.
 
-1. Integration auf Version 0.1.2 oder höher aktualisieren und Home Assistant neu starten.
+Ab Version 0.1.3 steht neben dem Rufzeichen die Länderflagge, wenn WPSD ein zuordenbares Land liefert. Für POCSAG gilt dieselbe Regel. Die Flaggen werden lokal von Home Assistant geladen. Die Bildvorlagen stammen aus [flag-icons 7.6.0](https://github.com/lipis/flag-icons/tree/v7.6.0) und stehen unter der [MIT-Lizenz](custom_components/dmr_hotspot/frontend/FLAGS-LICENSE.txt).
+
+1. Integration auf Version 0.1.3 oder höher aktualisieren und Home Assistant neu starten.
 2. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/ham-radio-hotspot/caller-board.js` als **JavaScript-Modul** hinzufügen. Wenn Ressourcen per YAML verwaltet werden, dieselbe URL in `lovelace.resources` mit `type: module` eintragen.
 3. Für eine eigene Vollbreitenansicht die Datei [live-caller-board.yaml](examples/live-caller-board.yaml) in den Rohkonfigurationseditor eines neuen Dashboards übernehmen. In einem vorhandenen Dashboard lässt sich die Karte auch einzeln im Karteneditor unter **Manuell** einfügen:
 
