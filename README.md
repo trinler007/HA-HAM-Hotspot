@@ -21,6 +21,22 @@ Getestete Schnittstelle für die Daten ist `GET /api/?limit=40&names=true&countr
 - Die Entitätsnamen und der Domain-Name `dmr_hotspot` orientieren sich an der [Vorlage von rodgrech](https://github.com/rodgrech/WPSD-home-assistant). Die bestehende [WPSD Status Card](https://github.com/rodgrech/WPSD-Status-Card-Mod) kann dieselben Sensoren verwenden. Bei abweichenden Entitäts-IDs die Zuordnung in Lovelace anpassen. Eine vorhandene Installation mit dieser Domain beim Umstieg zuerst aus Home Assistant entfernen und danach die neue Integration einrichten. Die Konfigurationseinträge der Vorlage werden dabei neu angelegt.
 - [Dual-Hat-Beispiel](examples/dual-hat.yaml) mit Home-Assistant-Standardkarten und [Status-Card-Beispiel](examples/wpsd-status-card.yaml) für die vorhandene Lovelace-Karte.
 
+### Live Caller Board
+
+Das Live Caller Board zeigt TS1 und TS2 nebeneinander und auf schmalen Displays untereinander. Ein aktiver Ruf wird hervorgehoben, und seine Dauer zählt vom WPSD-Zeitstempel hoch. Im Leerlauf steht pro Zeitschlitz der letzte abgeschlossene Ruf im Vordergrund. Darunter erscheint die letzte von WPSD gemeldete POCSAG-Aktivität. Rufzeichen, Name, Land, Ziel, Quelle, Dauer, Paketverlust und BER werden angezeigt, soweit die vorhandenen Sensoren diese Werte liefern.
+
+1. Integration auf Version 0.1.2 oder höher aktualisieren und Home Assistant neu starten.
+2. Unter **Einstellungen → Dashboards → Ressourcen** die URL `/ham-radio-hotspot/caller-board.js` als **JavaScript-Modul** hinzufügen. Wenn Ressourcen per YAML verwaltet werden, dieselbe URL in `lovelace.resources` mit `type: module` eintragen.
+3. Für eine eigene Vollbreitenansicht die Datei [live-caller-board.yaml](examples/live-caller-board.yaml) in den Rohkonfigurationseditor eines neuen Dashboards übernehmen. In einem vorhandenen Dashboard lässt sich die Karte auch einzeln im Karteneditor unter **Manuell** einfügen:
+
+```yaml
+type: custom:ham-radio-caller-board
+title: Live Caller Board
+entity_prefix: sensor.dmr_hotspot
+```
+
+Für einen weiteren Hotspot eine zweite Karte mit dem Präfix seiner Entitäten erstellen. Wenn die Entitäten individuell umbenannt wurden, können ihre IDs unter `entities` angegeben werden. Die Schlüssel sind `status`, `ts1_current`, `ts1_last`, `ts2_current`, `ts2_last` und `pocsag`.
+
 ## Lokal senden
 
 Die [Anleitung für den WPSD-Agent](agent/README.md) beschreibt Installation, TLS und die DMR-Loopback-Konfiguration. Danach unter **Geräte & Dienste → HAM-Radio Hotspot → Konfigurieren** die Agent-URL und den zugehörigen Schlüssel für den jeweiligen Hotspot hinterlegen.

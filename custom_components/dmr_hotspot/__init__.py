@@ -1,9 +1,11 @@
 """Connect local WPSD Hotspots to Home Assistant."""
 
+from pathlib import Path
 import re
 
 import voluptuous as vol
 
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_URL, Platform
 from homeassistant.core import SupportsResponse
@@ -31,7 +33,14 @@ def integer(minimum, maximum):
 
 
 async def async_setup(hass, config):
-    """Register transmit actions even while individual hotspots are offline."""
+    """Register the optional dashboard resource and the transmit actions."""
+    await hass.http.async_register_static_paths([
+        StaticPathConfig(
+            "/ham-radio-hotspot/caller-board.js",
+            str(Path(__file__).parent / "frontend" / "caller-board.js"),
+            False,
+        ),
+    ])
 
     async def send(call):
         entry = hass.config_entries.async_get_entry(call.data["config_entry_id"])

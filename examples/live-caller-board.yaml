@@ -1,0 +1,10 @@
+title: HAM-Radio Hotspot
+views:
+  - title: Live Caller Board
+    path: live-caller-board
+    type: panel
+    cards:
+      - type: custom:ham-radio-caller-board
+        title: Live Caller Board
+        entity_prefix: sensor.dmr_hotspot
+
