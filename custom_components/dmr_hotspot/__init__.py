@@ -80,6 +80,11 @@ async def async_setup_entry(hass, entry):
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    if client.agent_url is not None:
+        task = entry.async_create_background_task(
+            hass, coordinator.async_listen_activity(), "ham-radio-hotspot-live-activity",
+        )
+        entry.async_on_unload(task.cancel)
     return True
 
 

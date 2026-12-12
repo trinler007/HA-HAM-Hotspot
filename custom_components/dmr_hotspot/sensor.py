@@ -54,6 +54,7 @@ class HotspotSensor(CoordinatorEntity, SensorEntity):
         super().__init__(entry.runtime_data)
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_name = name
+        self._key = key
         self._value_fn = value_fn
         self._call_fn = call_fn
         self._attr_device_info = DeviceInfo(
@@ -72,6 +73,8 @@ class HotspotSensor(CoordinatorEntity, SensorEntity):
     @property
     def extra_state_attributes(self):
         """Expose metadata for the selected caller."""
+        if self._key == "status":
+            return {"activity_update": self.coordinator.data.activity_update}
         if self._call_fn is not None and (call := self._call_fn(self.coordinator.data)):
             return call.attributes()
         return None

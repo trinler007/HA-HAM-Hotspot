@@ -1,6 +1,6 @@
 """Normalize the WPSD last-heard API."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 import re
 
@@ -85,6 +85,7 @@ class Snapshot:
     last: tuple[Call | None, Call | None]
     pocsag: Call | None
     temperature: float | None
+    activity_update: str = "poll"
 
 
 def normalize(raw, previous=None, now=None):
@@ -176,4 +177,61 @@ def normalize(raw, previous=None, now=None):
     )
     return Snapshot(calls[0] if calls else None, len(calls), tuple(current), tuple(last),
                     pocsag, temperature)
+
+
+def normalize_activity(raw):
+    """Validate a push snapshot and use the same normalized fields as WPSD."""
+    if not isinstance(raw, dict):
+        raise ValueError("Invalid live activity snapshot")
+    current, last = raw.get("current"), raw.get("last")
+    if not all(isinstance(slots, list) and len(slots) == 2 for slots in (current, last)):
+        raise ValueError("Invalid live DMR timeslots")
+    if "pocsag" not in raw:
+        raise ValueError("Invalid live POCSAG activity")
+    rows = [row for row in (*current, *last, raw["pocsag"]) if row is not None]
+    if any(not isinstance(row, dict) for row in rows):
+        raise ValueError("Invalid live activity record")
+    rows.sort(key=lambda row: text(row.get("time_utc")) or "", reverse=True)
+    return normalize(rows)
+
+
+def _newest(*calls):
+    minimum = datetime.min.replace(tzinfo=timezone.utc)
+    return max((call for call in calls if call), default=None,
+               key=lambda call: call.started or minimum)
+
+
+def merge_activity(base, activity):
+    """Prefer the agent's live slot state and fill descriptive fields from WPSD."""
+    api_calls = (*base.current, *base.last, base.latest, base.pocsag)
+
+    def enrich(call):
+        if call is None:
+            return None
+        matching = next(
+            (row for row in api_calls if row and row.slot == call.slot
+             and row.callsign.casefold() == call.callsign.casefold()),
+            None,
+        )
+        if matching is None:
+            return call
+        fields = dict(call.fields)
+        for key in ("name", "country"):
+            fields[key] = matching.fields[key] or fields[key]
+        if matching.country_code and not matching.country_inferred:
+            return replace(call, fields=fields, country_code=matching.country_code,
+                           country_inferred=False)
+        return replace(call, fields=fields)
+
+    current = tuple(enrich(call) for call in activity.current)
+    last = tuple(_newest(enrich(live), api) for live, api in zip(activity.last, base.last))
+    pocsag = _newest(enrich(activity.pocsag), base.pocsag)
+    return replace(
+        base,
+        latest=_newest(*current, *last, pocsag, base.latest),
+        current=current,
+        last=last,
+        pocsag=pocsag,
+        activity_update="push",
+    )
 

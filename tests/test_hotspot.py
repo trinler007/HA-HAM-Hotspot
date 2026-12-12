@@ -8,10 +8,13 @@ from pathlib import Path
 import socket
 import sys
 import threading
+from tempfile import TemporaryDirectory
+import time
 from types import ModuleType
 import unittest
 from unittest.mock import patch
 
+from agent.activity import Activity, ActivityLog
 from agent.dmr import Relay, homebrew_frame, sms_bursts
 from agent.hotspot_agent import Agent, AgentServer
 
@@ -19,7 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 package = ModuleType("_wpsd_test")
 package.__path__ = [str(ROOT / "custom_components" / "dmr_hotspot")]
 sys.modules[package.__name__] = package
-normalize = importlib.import_module("_wpsd_test.model").normalize
+model = importlib.import_module("_wpsd_test.model")
+normalize = model.normalize
 NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
 
 
@@ -96,6 +100,100 @@ class CodecTest(unittest.TestCase):
             self.assertEqual(int.from_bytes(frame[8:11], "big"), 7654321)
             self.assertEqual(frame[15], flag)
             self.assertEqual(frame[16:20], b"\0\0\0\5")
+
+
+class ActivityTest(unittest.TestCase):
+    def test_duplex_starts_ends_timeouts_and_paging(self):
+        state = Activity()
+        lines = [
+            "DMR Slot 1, received RF voice header from DG1SR to TG 262",
+            "DMR Slot 2, received network late entry from AG0X to TG 91",
+            "DMR Slot 1, received RF end of voice transmission, 2.0 seconds, BER: 0.4%",
+            "POCSAG, transmitted 1 frame(s) of data from 1 message(s)",
+            "DMR Slot 2, network watchdog has expired, 3.0 seconds, 2% packet loss, BER: 0.0%",
+        ]
+        for index, line in enumerate(lines):
+            state.ingest(f"M: 2026-12-12 12:00:0{index}.200 {line}")
+            if index == 1:
+                self.assertEqual([call["callsign"] for call in state.current], ["DG1SR", "AG0X"])
+            if index == 2:
+                self.assertIsNone(state.current[0])
+                self.assertEqual(state.current[1]["callsign"], "AG0X")
+        self.assertEqual(state.current, [None, None])
+        self.assertEqual(state.last[0]["ber"], "0.4")
+        self.assertEqual(state.last[1]["loss"], "2%")
+        self.assertEqual(state.pocsag["callsign"], "POCSAG")
+        state.ingest("M: 2026-12-12 12:00:10.000 DMR Slot 1, received RF voice header from DG1SR to TG 262")
+        state.ingest("M: 2026-12-12 12:00:11.000 DMR Slot 1, RF user has timed out")
+        self.assertIsNone(state.current[0])
+        state.ingest("M: 2026-12-12 12:00:12.000 DMR Slot 1, received RF voice header from DG1SR to TG 262")
+        state.expire(NOW.timestamp() + 193)
+        self.assertIsNone(state.current[0])
+
+    def test_push_clears_active_even_while_api_reports_same_call(self):
+        api = normalize([
+            {**heard(1, "DG1SR", "11:59:59", ""), "name": "Stefan"},
+            heard(2, "AG0X", "11:59:58", "2"),
+        ], now=NOW)
+        pushed = model.normalize_activity({
+            "current": [None, None],
+            "last": [heard(1, "DG1SR", "11:59:59", "2.0"), None],
+            "pocsag": None,
+        })
+        merged = model.merge_activity(api, pushed)
+        self.assertEqual(merged.current, (None, None))
+        self.assertEqual(merged.last[0].fields["name"], "Stefan")
+        self.assertEqual(merged.last[1].callsign, "AG0X")
+        self.assertEqual(merged.activity_update, "push")
+
+    def test_authenticated_stream_pushes_start_end_and_rotation(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "MMDVM-2026-12-11.log"
+            path.touch()
+            activity = ActivityLog(directory)
+            agent = Agent("a" * 32, None, 7642, activity=activity)
+            try:
+                revision, initial = activity.wait(0, timeout=2)
+                self.assertGreater(revision, 0)
+                self.assertIsNotNone(initial)
+                with AgentServer(("127.0.0.1", 0), agent, None) as server:
+                    worker = threading.Thread(target=server.serve_forever)
+                    worker.start()
+                    connection = HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+                    try:
+                        connection.request("GET", "/v1/activity")
+                        unauthenticated = connection.getresponse()
+                        self.assertEqual(unauthenticated.status, 401)
+                        unauthenticated.read()
+                        connection.request("GET", "/v1/activity",
+                                           headers={"Authorization": "Bearer " + "a" * 32})
+                        response = connection.getresponse()
+                        self.assertEqual(response.getheader("Content-Type"), "text/event-stream")
+
+                        def read_snapshot():
+                            line = response.readline()
+                            while line in (b"\n", b": heartbeat\n"):
+                                line = response.readline()
+                            self.assertTrue(line.startswith(b"data: "), line)
+                            return json.loads(line[6:])
+
+                        self.assertEqual(read_snapshot()["current"], [None, None])
+                        stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+                        start = time.monotonic()
+                        path.write_text(f"M: {stamp}.000 DMR Slot 1, received RF voice header from DG1SR to TG 262\n")
+                        self.assertEqual(read_snapshot()["current"][0]["callsign"], "DG1SR")
+                        self.assertLess(time.monotonic() - start, 2)
+                        rotated = Path(directory) / "MMDVM-2026-12-12.log"
+                        rotated.write_text(f"M: {stamp}.900 DMR Slot 1, received RF end of voice transmission, 0.9 seconds\n")
+                        ended = read_snapshot()
+                        self.assertIsNone(ended["current"][0])
+                        self.assertEqual(ended["last"][0]["duration"], "0.9")
+                    finally:
+                        connection.close()
+                        server.shutdown()
+                        worker.join()
+            finally:
+                activity.close()
 
 
 class AgentTest(unittest.TestCase):

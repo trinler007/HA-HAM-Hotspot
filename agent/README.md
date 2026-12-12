@@ -1,6 +1,6 @@
-# Lokaler Sende-Agent auf WPSD
+# Lokaler Agent auf WPSD
 
-Der Agent benötigt Python 3.10 oder höher. Er läuft unter einem unprivilegierten Benutzer. Ein Prozess bedient einen Hotspot. Die Home-Assistant-Integration fragt den WPSD-Webserver parallel direkt ab.
+Der Agent benötigt Python 3.10 oder höher. Er läuft unter einem unprivilegierten Benutzer. Ein Prozess bedient einen Hotspot und stellt Live-Aktivität sowie die lokalen Sendeaktionen bereit.
 
 ## Installation
 
@@ -10,6 +10,15 @@ Der Agent benötigt Python 3.10 oder höher. Er läuft unter einem unprivilegier
 4. Der Beispieldienst bindet an `127.0.0.1:8765`. Für Home Assistant auf einem anderen Gerät entweder einen HTTPS-Reverse-Proxy auf WPSD auf diesen Port weiterleiten oder im Dienst `--bind <WPSD-LAN-IP> --tls-cert <Zertifikat> --tls-key <Schlüssel>` ergänzen. Das Zertifikat muss zur Agent-URL passen und für Home Assistant vertrauenswürdig sein. Beim eingebauten TLS müssen Zertifikat und Schlüssel für den Dienstbenutzer lesbar sein. Unverschlüsseltes HTTP nur im dafür vorgesehenen vertrauenswürdigen Netz betreiben. Den Port für den HA-Rechner freigeben.
 5. Mit `sudo systemctl daemon-reload` und `sudo systemctl enable --now wpsd-hotspot-agent` starten. Mit `sudo journalctl -u wpsd-hotspot-agent -n 40` prüfen, welche Sendewege verfügbar sind.
 6. In Home Assistant unter den Optionen des Hotspots die Agent-URL, z. B. `https://wpsd-shack.example.lan:8765`, und den Schlüssel hinterlegen. Die Optionen prüfen den authentifizierten Endpunkt `/v1/capabilities`.
+
+## Live-Aktivität per Push
+
+1. Bei einer bestehenden Installation den vollständigen Ordner `agent` aus Version 0.2.0 oder neuer nach `/opt/ha-ham-hotspot/agent` übernehmen. Anschließend `sudo systemctl restart wpsd-hotspot-agent` ausführen. Die bestehende Service-Konfiguration mit HTTPS, Token und gegebenenfalls DMR-Ports weiterverwenden.
+2. Der Agent liest standardmäßig `MMDVM-*.log` bzw. `MMDVMHost-*.log` unter `/var/log/pi-star`. Für abweichende Pfade `--activity-log /pfad/zur/datei-oder-zum-ordner` in `ExecStart` ergänzen. Der Dienstbenutzer braucht Leserechte an den Logdateien und Zugriff auf ihr Verzeichnis. Falls `journalctl -u wpsd-hotspot-agent` einen Zugriffsfehler meldet, die Gruppenrechte des Logs prüfen. Gehören die Logs beispielsweise zur Gruppe `adm` und sind für diese lesbar, kann ein systemd-Drop-in mit `SupplementaryGroups=adm` den Zugriff erlauben.
+3. Falls ein Reverse-Proxy vorgeschaltet ist, die Antwort auf `/v1/activity` ohne Pufferung weiterreichen. Der Agent signalisiert dies mit `X-Accel-Buffering: no` und sendet alle fünf Sekunden einen Keepalive. Bei Nginx kann zusätzlich `proxy_buffering off;` für diesen Pfad gesetzt werden.
+4. Nach dem Update der Home-Assistant-Integration den Statussensor öffnen und `activity_update: push` prüfen. Bei `poll` lässt sich mit dem authentifizierten Endpunkt `/v1/capabilities` und dem Agent-Journal prüfen, ob der Logzugriff funktioniert. `live_activity: true` bestätigt, dass der Agent eine Logdatei lesen kann.
+
+Der Agent liefert den Start und das Ende aus den MMDVMHost-Logzeilen und beendet einen aktiven Ruf auch bei einem vom Host gemeldeten Timeout. Fehlt die Endzeile ganz, verwirft der Agent den aktiven Ruf nach drei Minuten. POCSAG wird angezeigt, wenn MMDVMHost die Aussendung ins Log schreibt. `--activity-log off` schaltet den Live-Stream auf dem jeweiligen Agent ab.
 
 ## POCSAG
 

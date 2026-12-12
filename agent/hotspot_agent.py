@@ -1,4 +1,4 @@
-"""HTTP endpoint for local POCSAG and private M-SMS transmission."""
+"""HTTP endpoints for local radio activity and transmission."""
 
 import argparse
 from hmac import compare_digest
@@ -14,6 +14,7 @@ import ssl
 import subprocess
 import threading
 
+from .activity import ActivityLog
 from .dmr import Relay
 
 _LOGGER = logging.getLogger(__name__)
@@ -30,16 +31,19 @@ def checked_int(value, minimum, maximum):
 class Agent:
     """Submit transmissions to processes on this hotspot."""
 
-    def __init__(self, token, remote_command, pocsag_port, relay=None):
+    def __init__(self, token, remote_command, pocsag_port, relay=None, activity=None):
         self.auth = f"Bearer {token}".encode("ascii")
         self.remote_command = remote_command
         self.pocsag_port = pocsag_port
         self.relay = relay
+        self.activity = activity
         self._transmit = threading.Lock()
+        self.activity_clients = threading.BoundedSemaphore(8)
 
     def capabilities(self):
         return {"api": "wpsd-hotspot-agent/v1", "pocsag": bool(self.remote_command),
-                "dmr": self.relay is not None, "dmr_format": "m-sms" if self.relay else None}
+                "dmr": self.relay is not None, "dmr_format": "m-sms" if self.relay else None,
+                "live_activity": bool(self.activity and self.activity.available)}
 
     def send(self, protocol, payload):
         if not isinstance(payload, dict):
@@ -80,7 +84,7 @@ class Agent:
 
 
 class Handler(BaseHTTPRequestHandler):
-    """Authenticate and dispatch the agent's three endpoints."""
+    """Authenticate and dispatch the agent's endpoints."""
 
     def setup(self):
         self.request.settimeout(8)
@@ -110,8 +114,41 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/v1/capabilities":
             self._json(HTTPStatus.OK, self.server.agent.capabilities())
+        elif self.path == "/v1/activity":
+            self._activity()
         else:
             self._json(HTTPStatus.NOT_FOUND, {"error": "Unknown endpoint"})
+
+    def _activity(self):
+        agent = self.server.agent
+        if agent.activity is None or not agent.activity.available:
+            self._json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "MMDVM activity log unavailable"})
+            return
+        if not agent.activity_clients.acquire(blocking=False):
+            self._json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Too many activity subscribers"})
+            return
+        try:
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache, no-transform")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            revision = -1
+            while True:
+                new_revision, payload = agent.activity.wait(revision, timeout=5)
+                if payload is None:
+                    return
+                if new_revision != revision:
+                    self.wfile.write(b"data: " + payload + b"\n\n")
+                    revision = new_revision
+                else:
+                    self.wfile.write(b": heartbeat\n\n")
+                self.wfile.flush()
+        except OSError:
+            pass  # The subscriber closed the stream.
+        finally:
+            agent.activity_clients.release()
 
     def do_POST(self):
         if not self._authorized():
@@ -171,6 +208,10 @@ def main():
     parser.add_argument("--gateway-port", type=int, default=62031)
     parser.add_argument("--host-bind", type=int, default=62033)
     parser.add_argument("--gateway-bind", type=int, default=62034)
+    parser.add_argument(
+        "--activity-log", default="/var/log/pi-star",
+        help="MMDVMHost log file or directory (default: /var/log/pi-star; 'off' disables live activity)",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     token = os.environ.get("WPSD_AGENT_TOKEN", "")
@@ -183,7 +224,7 @@ def main():
         tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         tls.minimum_version = ssl.TLSVersion.TLSv1_2
         tls.load_cert_chain(Path(args.tls_cert), Path(args.tls_key))
-    relay = None
+    relay = activity = None
     try:
         try:
             checked_int(args.port, 1, 65535)
@@ -199,7 +240,9 @@ def main():
                 relay = Relay(*ports, args.dmr_source, args.dmr_color_code)
         except ValueError as err:
             parser.error(str(err))
-        agent = Agent(token, shutil.which(args.remote_command), args.pocsag_port, relay)
+        if args.activity_log != "off":
+            activity = ActivityLog(args.activity_log)
+        agent = Agent(token, shutil.which(args.remote_command), args.pocsag_port, relay, activity)
         with AgentServer((args.bind, args.port), agent, tls) as server:
             def stop(signum, frame):
                 threading.Thread(target=server.shutdown, daemon=True).start()
@@ -212,6 +255,8 @@ def main():
             except KeyboardInterrupt:
                 pass
     finally:
+        if activity:
+            activity.close()
         if relay:
             relay.close()
 

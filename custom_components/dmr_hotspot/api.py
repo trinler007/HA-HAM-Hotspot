@@ -1,8 +1,9 @@
 """Local WPSD and optional transmit agent clients."""
 
 import asyncio
+import json
 
-from aiohttp import ClientError
+from aiohttp import ClientError, ClientTimeout
 from yarl import URL
 
 from .model import normalize
@@ -73,4 +74,21 @@ class HotspotClient:
                 return body
         except (ClientError, asyncio.TimeoutError) as err:
             raise HotspotError("Agent response unavailable; verify before retrying") from err
+
+    async def activity_stream(self):
+        """Yield authenticated local activity snapshots as the agent emits them."""
+        try:
+            async with self.session.get(
+                self.agent_url / "v1" / "activity",
+                headers={"Authorization": f"Bearer {self.agent_token}", "Accept": "text/event-stream"},
+                timeout=ClientTimeout(total=None, sock_connect=8, sock_read=18),
+                allow_redirects=False,
+            ) as response:
+                if response.status != 200 or response.content_type != "text/event-stream":
+                    raise HotspotError(f"Live activity unavailable (HTTP {response.status})")
+                async for line in response.content:
+                    if line.startswith(b"data:"):
+                        yield json.loads(line[5:])
+        except (ClientError, asyncio.TimeoutError, ValueError) as err:
+            raise HotspotError("Live activity stream interrupted") from err
 

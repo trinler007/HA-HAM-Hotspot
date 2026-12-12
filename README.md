@@ -16,7 +16,7 @@ Getestete Schnittstelle für die Daten ist `GET /api/?limit=40&names=true&countr
 ## Sensoren und Dashboards
 
 - Pro Zeitschlitz gibt es **Current Caller** und **Last Caller**. Rufzeichen, Ziel, Quelle, Zeit und die übrigen vom Hotspot gelieferten Felder stehen in den Attributen.
-- **Current Caller** folgt dem jüngsten WPSD-Eintrag, solange dieser keine Abschlussdauer meldet und höchstens drei Minuten alt ist. Die API arbeitet mit einem Abfrageintervall. Kurze Rufe können daher direkt bei **Last Caller** erscheinen.
+- **Current Caller** wechselt mit dem Live-Stream beim Beginn und Ende des DMR-Rufs. Ohne Live-Stream folgt der Sensor dem jüngsten WPSD-API-Eintrag ohne Abschlussdauer innerhalb der letzten drei Minuten. Beim Polling können kurze Rufe direkt bei **Last Caller** erscheinen.
 - **Last Caller** hält den letzten abgeschlossenen Ruf des jeweiligen Slots. Wenn er aus dem API-Fenster fällt, bleibt er bis zum nächsten Laden des Hotspot-Eintrags gespeichert.
 - **POCSAG Last heard** zeigt die letzte POCSAG-Zeile aus WPSD. Manche WPSD-Versionen liefern hier nur eine allgemeine Sendeaktivität. RIC und Nachrichtentext stehen nur dann in WPSD selbst zur Verfügung, wenn dessen jeweilige Datenquelle sie liefert. Die Integration liest und speichert keine Nachrichtentexte aus dem Dashboard.
 - BER und Temperatur erscheinen, sobald WPSD sie im JSON liefert. Welche Felder enthalten sind, hängt von der WPSD-Version ab.
@@ -42,6 +42,12 @@ entity_prefix: sensor.dmr_hotspot
 Für einen weiteren Hotspot eine zweite Karte mit dem Präfix seiner Entitäten erstellen. Wenn die Entitäten individuell umbenannt wurden, können ihre IDs unter `entities` angegeben werden. Die Schlüssel sind `status`, `ts1_current`, `ts1_last`, `ts2_current`, `ts2_last` und `pocsag`.
 
 Wenn nach einem Update bereits geladene Dashboard-Dateien weiterverwendet werden, die vorhandene Ressourcen-URL auf `/ham-radio-hotspot/caller-board.js?v=0.1.4` ändern und das Dashboard neu laden.
+
+### Live-Übertragung vom Hotspot
+
+Ab Version 0.2.0 kann der WPSD-Agent DMR-Rufbeginn, Rufende und gemeldete POCSAG-Aussendungen per Server-Sent Events an Home Assistant übertragen. Dafür die Integration **und** den [Agent auf dem Hotspot](agent/README.md#live-aktivität-per-push) aktualisieren. Bei bereits eingerichteter Agent-URL und gültigem Token startet die Verbindung automatisch. Die Karte verwendet dieselben Entitäten.
+
+Im Statussensor zeigt `activity_update: push` an, dass Live-Ereignisse ankommen. Bei `poll` verwendet die Integration das konfigurierte Abfrageintervall. Solange Push läuft, dient die WPSD-API in größeren Abständen für zusätzliche Angaben wie den Stationsnamen.
 
 ## Lokal senden
 
