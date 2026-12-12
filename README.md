@@ -1,11 +1,11 @@
-# WPSD Hotspot für Home Assistant
+# HAM-Radio Hotspot für Home Assistant
 
 Eine lokale Integration für einen oder mehrere WPSD-Hotspots mit MMDVM Dual Hat. Sie liest die Last-Heard-API jedes Hotspots direkt aus. Ein optionaler Prozess auf WPSD nimmt lokale Sendeaufträge für POCSAG und private DMR-SMS an.
 
 ## Home Assistant einrichten
 
 1. In HACS das Repository `trinler007/HA-HAM-Hotspot` als benutzerdefiniertes Repository der Kategorie **Integration** hinzufügen. Alternativ den Ordner `custom_components/dmr_hotspot` in das gleichnamige Verzeichnis unter `/config` kopieren. Home Assistant neu starten.
-2. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** nach **WPSD Hotspot** suchen. Als Adresse beispielsweise `http://wpsd.local` oder die LAN-IP eintragen.
+2. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** nach **HAM-Radio Hotspot** suchen. Als Adresse beispielsweise `http://wpsd.local` oder die LAN-IP eintragen.
 3. Für jeden weiteren Hotspot erneut eine Integration hinzufügen und einen eigenen Namen vergeben. Die Standardbezeichnung **DMR Hotspot** erzeugt bei einer frischen Einrichtung üblicherweise die Entitäts-IDs `sensor.dmr_hotspot_…`.
 4. Das Abfrageintervall lässt sich unter **Konfigurieren** einstellen. Es beträgt standardmäßig fünf Sekunden.
 
@@ -23,7 +23,7 @@ Getestete Schnittstelle für die Daten ist `GET /api/?limit=40&names=true&countr
 
 ## Lokal senden
 
-Die [Anleitung für den WPSD-Agent](agent/README.md) beschreibt Installation, TLS und die DMR-Loopback-Konfiguration. Danach unter **Geräte & Dienste → WPSD Hotspot → Konfigurieren** die Agent-URL und den zugehörigen Schlüssel für den jeweiligen Hotspot hinterlegen.
+Die [Anleitung für den WPSD-Agent](agent/README.md) beschreibt Installation, TLS und die DMR-Loopback-Konfiguration. Danach unter **Geräte & Dienste → HAM-Radio Hotspot → Konfigurieren** die Agent-URL und den zugehörigen Schlüssel für den jeweiligen Hotspot hinterlegen.
 
 | Home-Assistant-Aktion | Ziel und Format |
 | --- | --- |

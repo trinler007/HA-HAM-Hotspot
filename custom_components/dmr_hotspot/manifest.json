@@ -1,11 +1,11 @@
 {
   "domain": "dmr_hotspot",
-  "name": "WPSD Hotspot",
+  "name": "HAM-Radio Hotspot",
   "codeowners": ["@trinler007"],
   "config_flow": true,
   "documentation": "https://github.com/trinler007/HA-HAM-Hotspot",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/trinler007/HA-HAM-Hotspot/issues",
-  "version": "0.1.0"
+  "version": "0.1.1"
 }

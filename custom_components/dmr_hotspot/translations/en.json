@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect a WPSD hotspot",
+        "title": "Set up HAM-Radio Hotspot",
         "data": {
           "name": "Name",
           "url": "WPSD base URL"
@@ -20,7 +20,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "WPSD hotspot options",
+        "title": "HAM-Radio Hotspot options",
         "data": {
           "scan_interval": "Poll interval in seconds",
           "agent_url": "Transmit agent base URL",
