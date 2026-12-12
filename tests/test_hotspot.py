@@ -1,0 +1,140 @@
+"""Check timeslot handling and the transmit agent without a radio or HA runtime."""
+
+from datetime import datetime, timezone
+from http.client import HTTPConnection
+import json
+from pathlib import Path
+import runpy
+import socket
+import threading
+import unittest
+from unittest.mock import patch
+
+from agent.dmr import Relay, homebrew_frame, sms_bursts
+from agent.hotspot_agent import Agent, AgentServer
+
+ROOT = Path(__file__).resolve().parents[1]
+MODEL = runpy.run_path(str(ROOT / "custom_components" / "dmr_hotspot" / "model.py"))
+normalize = MODEL["normalize"]
+NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
+
+
+def heard(slot, callsign, hourminute, duration):
+    return {"mode": f"DMR Slot {slot}", "callsign": callsign, "time_utc": f"2026-12-12 {hourminute}",
+            "duration": duration, "target": "TG 91", "src": "RF", "ber": "0.5%"}
+
+
+class WPSDTest(unittest.TestCase):
+    def test_duplex_and_pocsag(self):
+        rows = [heard(1, "TEST1", "11:59:59", ""), heard(2, "TEST2", "11:59:58", "2.0"),
+                heard(1, "TEST3", "11:59:55", "4.0"), {"mode": "POCSAG", "callsign": "DAPNET"}]
+        data = normalize(rows, now=NOW)
+        self.assertEqual(data.current[0].callsign, "TEST1")
+        self.assertIsNone(data.current[1])
+        self.assertEqual(data.last[0].callsign, "TEST3")
+        self.assertEqual(data.last[1].attributes()["slot"], 2)
+        self.assertEqual(data.last[1].fields["ber"], 0.5)
+        self.assertEqual(data.pocsag.callsign, "DAPNET")
+        self.assertEqual(data.latest.fields["talkgroup"], "TG 91")
+
+    def test_stale_current_and_cached_last(self):
+        old = normalize([heard(2, "TEST2", "11:55:00", "1.0")], now=NOW)
+        data = normalize({"entries": [heard(2, "TEST1", "11:56:59", "---")]}, old, NOW)
+        self.assertEqual(data.current, (None, None))
+        self.assertEqual(data.last[1], old.last[1])
+
+    def test_rejects_non_wpsd_payload(self):
+        for raw in ({}, {"error": "failed"}, [None], [{"error": "failed"}]):
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                normalize(raw)
+        self.assertEqual(normalize([]).count, 0)
+
+
+class CodecTest(unittest.TestCase):
+    def test_bursts_match_hardware_reference(self):
+        fixture = (ROOT / "tests" / "fixtures" / "golden-hello.txt").read_text()
+        expected = [line for line in fixture.splitlines() if line and not line.startswith("#")]
+        actual = [f"{kind:02x} {payload.hex()}"
+                  for kind, payload in sms_bursts(1234567, 7654321, "hello", 1, 1)]
+        self.assertEqual(actual, expected)
+
+    def test_utf16_unit_limit(self):
+        self.assertTrue(list(sms_bursts(1234567, 7654321, "🚀" * 61 + "a", 9, 1)))
+        with self.assertRaises(ValueError):
+            list(sms_bursts(1234567, 7654321, "🚀" * 62, 9, 1))
+
+    def test_homebrew_flags(self):
+        for slot, flag in ((1, 0x66), (2, 0xE6)):
+            frame = homebrew_frame(1234567, 7654321, slot, 6, bytes(33), 1, 5)
+            self.assertEqual(len(frame), 55)
+            self.assertEqual(frame[:5], b"DMRD\x01")
+            self.assertEqual(int.from_bytes(frame[8:11], "big"), 7654321)
+            self.assertEqual(frame[15], flag)
+            self.assertEqual(frame[16:20], b"\0\0\0\5")
+
+
+class AgentTest(unittest.TestCase):
+    def test_pocsag_exact_argv(self):
+        agent = Agent("a" * 32, "/bin/RemoteCommand", 7642)
+        with patch("agent.hotspot_agent.subprocess.run") as run:
+            result = agent.send("pocsag", {"ric": 123, "message": 'hello "foo" & bar'})
+        self.assertEqual(result, {"status": "submitted", "protocol": "pocsag"})
+        self.assertEqual(run.call_args.args[0],
+                         ["/bin/RemoteCommand", "7642", "page", "123", 'hello "foo" & bar'])
+
+    def test_invalid_and_disabled_actions(self):
+        agent = Agent("a" * 32, None, 7642)
+        for payload in ({"ric": 123, "message": "Grüße"}, {"ric": True, "message": "Hello"}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                agent.send("pocsag", payload)
+        with self.assertRaises(RuntimeError):
+            agent.send("dmr", {"destination": 1, "slot": 2, "message": "Hello"})
+
+    def test_http_authorization_and_send(self):
+        agent = Agent("a" * 32, "/bin/RemoteCommand", 7642)
+        with AgentServer(("127.0.0.1", 0), agent, None) as server:
+            worker = threading.Thread(target=server.serve_forever)
+            worker.start()
+            connection = HTTPConnection("127.0.0.1", server.server_port, timeout=3)
+            try:
+                connection.request("GET", "/v1/capabilities")
+                response = connection.getresponse()
+                self.assertEqual(response.status, 401)
+                response.read()
+                headers = {"Authorization": "Bearer " + "a" * 32,
+                           "Content-Type": "application/json"}
+                connection.request("GET", "/v1/capabilities", headers=headers)
+                response = connection.getresponse()
+                self.assertEqual(json.load(response)["api"], "wpsd-hotspot-agent/v1")
+                with patch("agent.hotspot_agent.subprocess.run"):
+                    connection.request("POST", "/v1/pocsag",
+                                       json.dumps({"ric": 42, "message": "Test"}), headers)
+                    response = connection.getresponse()
+                    self.assertEqual(response.status, 202)
+                    self.assertEqual(json.load(response)["status"], "submitted")
+            finally:
+                connection.close()
+                server.shutdown()
+                worker.join()
+
+    def test_udp_relays_both_directions_and_injects_toward_host(self):
+        with socket.socket(type=socket.SOCK_DGRAM) as host, \
+             socket.socket(type=socket.SOCK_DGRAM) as gateway:
+            for peer in (host, gateway):
+                peer.bind(("127.0.0.1", 0))
+                peer.settimeout(3)
+            relay = Relay(host.getsockname()[1], gateway.getsockname()[1], 0, 0, 1234567, 1)
+            try:
+                host_endpoint, gateway_endpoint = [sock.getsockname() for sock in relay._sockets]
+                host.sendto(b"DMRP", host_endpoint)
+                self.assertEqual(gateway.recvfrom(1024), (b"DMRP", gateway_endpoint))
+                gateway.sendto(b"DMRB", gateway_endpoint)
+                self.assertEqual(host.recvfrom(1024), (b"DMRB", host_endpoint))
+                relay.send(7654321, 2, "hello")
+                datagram, sender = host.recvfrom(1024)
+                self.assertEqual(sender, host_endpoint)
+                self.assertEqual(datagram[:4], b"DMRD")
+                self.assertEqual(datagram[15], 0xE3)
+            finally:
+                relay.close()
+

@@ -1,0 +1,76 @@
+"""Local WPSD and optional transmit agent clients."""
+
+import asyncio
+
+from aiohttp import ClientError
+from yarl import URL
+
+from .model import normalize
+
+
+class HotspotError(Exception):
+    """The hotspot rejected a request or could not be contacted."""
+
+
+def base_url(value):
+    """Validate a local base URL, dropping a trailing slash."""
+    url = URL(value.strip())
+    if (url.scheme not in ("http", "https") or not url.host or url.user is not None
+            or url.query_string or url.fragment):
+        raise ValueError("Invalid base URL")
+    _ = url.port
+    return url.with_path(url.path.rstrip("/"))
+
+
+class HotspotClient:
+    """Fetch WPSD directly and send via a separately configured agent."""
+
+    def __init__(self, session, url, agent_url="", agent_token=""):
+        self.session = session
+        self.url = base_url(url)
+        self.agent_url = base_url(agent_url) if agent_url else None
+        self.agent_token = agent_token
+
+    async def read(self, previous=None):
+        """Return the snapshot from the native WPSD API."""
+        try:
+            async with self.session.get(
+                self.url / "api" / "",
+                params={"limit": "40", "names": "true", "country": "true"},
+                timeout=8,
+            ) as response:
+                response.raise_for_status()
+                return normalize(await response.json(content_type=None), previous)
+        except (ClientError, asyncio.TimeoutError, ValueError) as err:
+            raise HotspotError("WPSD last-heard API is unavailable or invalid") from err
+
+    async def agent_request(self, path, payload=None):
+        """Validate an agent connection or submit an authorized transmission."""
+        if self.agent_url is None:
+            raise HotspotError("Configure a transmit agent for this hotspot first")
+        try:
+            async with self.session.request(
+                "GET" if payload is None else "POST",
+                self.agent_url / "v1" / path,
+                headers={"Authorization": f"Bearer {self.agent_token}"},
+                json=payload,
+                timeout=20,
+                allow_redirects=False,
+            ) as response:
+                try:
+                    body = await response.json(content_type=None)
+                except ValueError:
+                    body = None
+                if not isinstance(body, dict):
+                    raise HotspotError(f"Unexpected agent response (HTTP {response.status})")
+                if response.status >= 300:
+                    detail = body.get("error")
+                    raise HotspotError(str(detail)[:200] if detail else f"HTTP {response.status}")
+                expected = "wpsd-hotspot-agent/v1" if payload is None else "submitted"
+                key = "api" if payload is None else "status"
+                if body.get(key) != expected:
+                    raise HotspotError("Unexpected agent protocol response")
+                return body
+        except (ClientError, asyncio.TimeoutError) as err:
+            raise HotspotError("Agent response unavailable; verify before retrying") from err
+

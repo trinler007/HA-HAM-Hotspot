@@ -1,0 +1,37 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect a WPSD hotspot",
+        "data": {
+          "name": "Name",
+          "url": "WPSD base URL"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter a valid HTTP or HTTPS base URL.",
+      "cannot_connect": "Could not read the WPSD last-heard API."
+    },
+    "abort": {
+      "already_configured": "This WPSD URL is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WPSD hotspot options",
+        "data": {
+          "scan_interval": "Poll interval in seconds",
+          "agent_url": "Transmit agent base URL",
+          "agent_token": "Transmit agent token"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter a valid agent base URL.",
+      "missing_token": "Enter the transmit agent token.",
+      "agent_unavailable": "Could not authenticate to the transmit agent."
+    }
+  }
+}

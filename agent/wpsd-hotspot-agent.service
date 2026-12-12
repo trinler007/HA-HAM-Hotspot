@@ -1,0 +1,21 @@
+[Unit]
+Description=Local WPSD transmit agent for Home Assistant
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/ha-ham-hotspot
+EnvironmentFile=/etc/wpsd-hotspot-agent.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m agent.hotspot_agent --bind 127.0.0.1 --port 8765
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target
+

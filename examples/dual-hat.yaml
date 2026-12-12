@@ -1,0 +1,32 @@
+type: vertical-stack
+cards:
+  - type: entities
+    title: WPSD
+    entities:
+      - sensor.dmr_hotspot_status
+      - sensor.dmr_hotspot_pocsag_last_heard
+  - type: horizontal-stack
+    cards:
+      - type: entities
+        title: DMR TS1
+        entities:
+          - entity: sensor.dmr_hotspot_ts1_current_caller
+            name: Aktueller Ruf
+          - entity: sensor.dmr_hotspot_ts1_last_caller
+            name: Letzter Ruf
+          - type: attribute
+            entity: sensor.dmr_hotspot_ts1_last_caller
+            attribute: talkgroup
+            name: Letztes Ziel
+      - type: entities
+        title: DMR TS2
+        entities:
+          - entity: sensor.dmr_hotspot_ts2_current_caller
+            name: Aktueller Ruf
+          - entity: sensor.dmr_hotspot_ts2_last_caller
+            name: Letzter Ruf
+          - type: attribute
+            entity: sensor.dmr_hotspot_ts2_last_caller
+            attribute: talkgroup
+            name: Letztes Ziel
+

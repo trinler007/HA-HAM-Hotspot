@@ -53,3 +53,4 @@ Der optionale Antwortwert `status: submitted` bedeutet, dass `RemoteCommand` erf
 Die Tests laufen mit `python -m unittest discover -s tests -v`. Sie prüfen die Zuordnung beider Zeitschlitze, den lokalen POCSAG-Aufruf und den DMR-Encoder bytegenau gegen den Referenzvektor des MMDVMHost-Testprogramms. Den Funkbetrieb mit einem WPSD Dual Hat und Home Assistant bitte gemäß der Agent-Anleitung abnehmen.
 
 GPL-3.0. Der DMR-Encoder ist ein Python-Port der Sendefunktionen von [Waypoint](https://github.com/KN4OQW/waypoint/tree/6358a67a919f6b0f83c00219983bea6ea49a0c9c/internal/dmrdata), die auf dem [MMDVM-Host](https://github.com/g4klx/MMDVM-Host) aufbauen. Das Entitätsmapping orientiert sich an [WPSD-home-assistant](https://github.com/rodgrech/WPSD-home-assistant). Der Referenzvektor stammt aus dem Waypoint-Testbestand. Siehe [LICENSE](LICENSE).
+

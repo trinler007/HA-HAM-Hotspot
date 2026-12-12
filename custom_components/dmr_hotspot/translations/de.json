@@ -1,0 +1,37 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "WPSD-Hotspot verbinden",
+        "data": {
+          "name": "Name",
+          "url": "WPSD-Basisadresse"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Gib eine gültige HTTP- oder HTTPS-Basisadresse ein.",
+      "cannot_connect": "Die Last-Heard-API von WPSD konnte nicht gelesen werden."
+    },
+    "abort": {
+      "already_configured": "Diese WPSD-Adresse ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WPSD-Hotspot konfigurieren",
+        "data": {
+          "scan_interval": "Abfrageintervall in Sekunden",
+          "agent_url": "Basisadresse des Sende-Agents",
+          "agent_token": "Schlüssel des Sende-Agents"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Gib eine gültige Basisadresse des Sende-Agents ein.",
+      "missing_token": "Gib den Schlüssel des Sende-Agents ein.",
+      "agent_unavailable": "Der Sende-Agent ist nicht erreichbar oder hat den Schlüssel abgelehnt."
+    }
+  }
+}

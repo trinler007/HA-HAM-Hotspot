@@ -1,0 +1,55 @@
+send_pocsag:
+  name: Send POCSAG page
+  description: Submit an RF-only page to the selected WPSD hotspot.
+  fields:
+    config_entry_id:
+      name: Hotspot
+      required: true
+      selector:
+        config_entry:
+          integration: dmr_hotspot
+    ric:
+      name: Receiver identity code
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 2097151
+          mode: box
+    message:
+      name: Message
+      required: true
+      selector:
+        text: {}
+send_dmr:
+  name: Send private DMR SMS
+  description: Submit a private Motorola M-SMS to the selected WPSD timeslot.
+  fields:
+    config_entry_id:
+      name: Hotspot
+      required: true
+      selector:
+        config_entry:
+          integration: dmr_hotspot
+    destination:
+      name: Recipient DMR ID
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 16777215
+          mode: box
+    slot:
+      name: Timeslot
+      default: 2
+      selector:
+        number:
+          min: 1
+          max: 2
+          mode: box
+    message:
+      name: Message
+      required: true
+      selector:
+        text: {}
+
