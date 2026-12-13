@@ -50,22 +50,24 @@ class HotspotCoordinator(DataUpdateCoordinator):
         if self._activity is not None:
             data = merge_activity(data, self._activity)
         now = self.hass.loop.time()
+        requested = {
+            call.talkgroup_id for call in (*data.current, *data.last)
+            if call and call.talkgroup_id is not None and not call.talkgroup_name
+            and call.talkgroup_id not in self._aliases
+            and (now >= self._names_expire_at or call.talkgroup_id not in self._dashboard_names)
+        }
         if (schedule_lookup and now >= self._look_up_after
-                and (self._lookup_task is None or self._lookup_task.done())
-                and any(call and call.talkgroup_id is not None and not call.talkgroup_name
-                        and call.talkgroup_id not in self._aliases
-                        and (now >= self._names_expire_at or call.talkgroup_id not in self._dashboard_names)
-                        for call in (*data.current, *data.last))):
+                and requested and (self._lookup_task is None or self._lookup_task.done())):
             self._look_up_after = now + 30
             self._lookup_task = self.config_entry.async_create_background_task(
-                self.hass, self._read_dashboard_names(), "ham-radio-hotspot-talkgroup-lookup",
+                self.hass, self._read_dashboard_names(requested), "ham-radio-hotspot-talkgroup-lookup",
             )
         return with_talkgroup_names(data, self._aliases, self._dashboard_names, self._lookup_status)
 
-    async def _read_dashboard_names(self):
+    async def _read_dashboard_names(self, requested):
         """Fill missing names in the background without delaying live activity."""
         try:
-            names = await self.client.dashboard_talkgroup_names()
+            names = await self.client.dashboard_talkgroup_names(requested)
         except HotspotError as err:
             _LOGGER.debug("WPSD talkgroup fallback unavailable for %s: %s", self.name, err)
             self._lookup_status = "unavailable"

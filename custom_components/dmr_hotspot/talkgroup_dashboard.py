@@ -7,6 +7,7 @@ import re
 from .model import SLOT_RE, _talkgroup
 
 ALIAS = re.compile(r"\s*([0-9]{1,8})\s*[,=:]\s*(\S.*?)\s*\Z")
+LIVE_FIELDS = re.compile(r"\bMode\s*:\s*(.*?)\s+Target\s*:\s*(.+)", re.IGNORECASE)
 
 
 def parse_aliases(value):
@@ -66,6 +67,43 @@ def parse_dashboard_names(html):
     return table.names
 
 
+class _LiveCaller(HTMLParser):
+    """Read the Mode and Target values in WPSD's Live Caller details."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.details = []
+        self._span_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "span":
+            return
+        classes = (dict(attrs).get("class") or "").split()
+        if self._span_depth or "dc_info" in classes and not self.details:
+            self._span_depth += 1
+
+    def handle_endtag(self, tag):
+        if tag == "span" and self._span_depth:
+            self._span_depth -= 1
+
+    def handle_data(self, data):
+        if self._span_depth:
+            self.details.append(data)
+
+
+def parse_live_caller_names(html):
+    """Read a named DMR group from the currently displayed WPSD caller."""
+    live = _LiveCaller()
+    live.feed(html)
+    live.close()
+    match = LIVE_FIELDS.search(" ".join(" ".join(live.details).split()))
+    if match and SLOT_RE.fullmatch(match[1]):
+        identifier, name, network = _talkgroup({}, match[2])
+        if identifier is not None and name:
+            return {identifier: (name, network)}
+    return {}
+
+
 def with_talkgroup_names(snapshot, aliases, names, lookup_status):
     """Apply local aliases and fill unknown names with WPSD's dashboard labels."""
 
@@ -81,7 +119,10 @@ def with_talkgroup_names(snapshot, aliases, names, lookup_status):
         return replace(call, talkgroup_name=name,
                        talkgroup_network=call.talkgroup_network or network)
 
-    return replace(snapshot, latest=enrich(snapshot.latest),
-                   current=tuple(enrich(call) for call in snapshot.current),
-                   last=tuple(enrich(call) for call in snapshot.last), talkgroup_lookup=lookup_status)
+    current = tuple(enrich(call) for call in snapshot.current)
+    last = tuple(enrich(call) for call in snapshot.last)
+    unresolved = {call.talkgroup_id for call in (*current, *last)
+                  if call and call.talkgroup_id is not None and not call.talkgroup_name}
+    return replace(snapshot, latest=enrich(snapshot.latest), current=current, last=last,
+                   talkgroup_lookup=lookup_status, talkgroup_unresolved_ids=tuple(sorted(unresolved)))
 

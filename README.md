@@ -57,6 +57,8 @@ Die ID ist die auf dem Hotspot verwendete Nummer, bei WPSD-Rewrites also gegeben
 
 Ab Version 0.2.3 fragt Home Assistant bei fehlenden Namen zusätzlich die lokale WPSD-Aktivitätstabelle ab. Dafür muss im WPSD-Dashboard **Display TG Names** aktiv sein, sofern das jeweilige Gerät den Schalter anbietet. Ein älterer Push-Agent kann dabei weiterlaufen. `talkgroup_lookup` am Statussensor zeigt nach dem Abruf `dashboard` bei mindestens einem gefundenen Namen, `no_names` bei einer Tabelle ohne Namen oder `unavailable` bei einem fehlgeschlagenen Abruf.
 
+Ab Version 0.2.4 liest die Integration bei weiterhin fehlenden Namen auch das lokale WPSD Live Caller Board. Das Statusattribut `talkgroup_unresolved_ids` nennt die aktuell angezeigten TG-Nummern, für die nach dem Abgleich weiterhin ein Name fehlt. Ist die Liste leer, sind alle aktuell angezeigten Talkgroups benannt oder es wird gerade keine Talkgroup angezeigt.
+
 Alternativ lassen sich unter **Geräte & Dienste → HAM-Radio Hotspot → Konfigurieren** Talkgroup-Aliase pro Hotspot hinterlegen. Sie haben Vorrang. Beispiel für BrandMeister Deutschland:
 
 ```text

@@ -121,6 +121,7 @@ class Snapshot:
     temperature: float | None
     activity_update: str = "poll"
     talkgroup_lookup: str = "not_requested"
+    talkgroup_unresolved_ids: tuple[int, ...] = ()
 
 
 def normalize(raw, previous=None, now=None):

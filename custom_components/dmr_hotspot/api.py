@@ -7,7 +7,7 @@ from aiohttp import ClientError, ClientTimeout
 from yarl import URL
 
 from .model import normalize
-from .talkgroup_dashboard import parse_dashboard_names
+from .talkgroup_dashboard import parse_dashboard_names, parse_live_caller_names
 
 
 class HotspotError(Exception):
@@ -93,21 +93,37 @@ class HotspotClient:
         except (ClientError, asyncio.TimeoutError, ValueError) as err:
             raise HotspotError("Live activity stream interrupted") from err
 
-    async def dashboard_talkgroup_names(self):
-        """Fetch the same local last-heard table shown by WPSD's web dashboard."""
+    async def dashboard_talkgroup_names(self, requested_ids):
+        """Read named groups from WPSD's history and, if needed, its Live Caller panel."""
+        try:
+            names = parse_dashboard_names(await self._dashboard_page("last_heard_table.php"))
+        except HotspotError:
+            # Some WPSD versions still expose Live Caller when the table is unavailable.
+            live = await self._dashboard_page("live_caller_backend.php")
+            return parse_live_caller_names(live)
+        if requested_ids - names.keys():
+            try:
+                live = await self._dashboard_page("live_caller_backend.php")
+            except HotspotError:
+                return names
+            names.update(parse_live_caller_names(live))
+        return names
+
+    async def _dashboard_page(self, filename):
+        """Fetch and bound a local WPSD HTML fragment."""
         try:
             async with self.session.get(
-                self.url / "mmdvmhost" / "last_heard_table.php",
+                self.url / "mmdvmhost" / filename,
                 timeout=4, allow_redirects=False,
             ) as response:
                 if response.status != 200:
-                    raise HotspotError(f"WPSD last-heard table returned HTTP {response.status}")
+                    raise HotspotError(f"WPSD dashboard returned HTTP {response.status}")
                 page = bytearray()
                 async for chunk in response.content.iter_chunked(16384):
                     page.extend(chunk)
                     if len(page) > 512 * 1024:
-                        raise HotspotError("WPSD last-heard table is too large")
-                return parse_dashboard_names(page.decode("utf-8", errors="replace"))
+                        raise HotspotError("WPSD dashboard response is too large")
+                return page.decode("utf-8", errors="replace")
         except (ClientError, asyncio.TimeoutError, ValueError) as err:
-            raise HotspotError("WPSD last-heard table unavailable") from err
+            raise HotspotError("WPSD dashboard unavailable") from err
 

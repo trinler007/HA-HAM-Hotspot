@@ -63,6 +63,30 @@ class WPSDTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             talkgroup_dashboard.parse_aliases("unbekannt")
 
+    def test_partial_dashboard_match_can_use_live_caller_and_reports_missing_ids(self):
+        names = {262: ("Deutschland", "BM")}
+        calls = normalize([
+            {**heard(1, "DG1SR", "11:59:59", ""), "target": "TG 262"},
+            {**heard(2, "AG0X", "11:59:58", "2.0"), "target": "TG 2628"},
+        ], now=NOW)
+        partial = talkgroup_dashboard.with_talkgroup_names(calls, {}, names, "dashboard")
+        self.assertEqual(partial.current[0].talkgroup_name, "Deutschland")
+        self.assertEqual(partial.talkgroup_unresolved_ids, (2628,))
+        live = """
+          <span class="dc_info">
+            Source: <span class="dc_info_def">Net</span><br>
+            Mode: <span class="dc_info_def">DMR Slot 2</span><br>
+            Target: <span class="dc_info_def">TG 2628 <span>(BM: Bayern)</span></span>
+          </span>
+          <span class="dc_info">TX Duration: <span>6.0 seconds</span></span>
+        """
+        names.update(talkgroup_dashboard.parse_live_caller_names(live))
+        resolved = talkgroup_dashboard.with_talkgroup_names(calls, {}, names, "dashboard")
+        self.assertEqual(resolved.last[1].talkgroup_name, "Bayern")
+        self.assertEqual(resolved.talkgroup_unresolved_ids, ())
+        self.assertEqual(talkgroup_dashboard.parse_live_caller_names(
+            live.replace("DMR Slot 2", "NXDN")), {})
+
     def test_talkgroup_fields_preserve_raw_target_and_ignore_private_ids(self):
         target = "TG 2000262 <span>(BM: TG 262 Deutschland)</span>"
         data = normalize([

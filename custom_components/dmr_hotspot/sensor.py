@@ -83,6 +83,7 @@ class HotspotSensor(CoordinatorEntity, SensorEntity):
             return {
                 "activity_update": self.coordinator.data.activity_update,
                 "talkgroup_lookup": self.coordinator.data.talkgroup_lookup,
+                "talkgroup_unresolved_ids": list(self.coordinator.data.talkgroup_unresolved_ids),
             }
         if self._call_fn is not None and (call := self._call_fn(self.coordinator.data)):
             return call.attributes()
