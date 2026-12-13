@@ -49,6 +49,12 @@ Ab Version 0.2.0 kann der WPSD-Agent DMR-Rufbeginn, Rufende und gemeldete POCSAG
 
 Im Statussensor zeigt `activity_update: push` an, dass Live-Ereignisse ankommen. Bei `poll` verwendet die Integration das konfigurierte Abfrageintervall. Solange Push läuft, dient die WPSD-API in größeren Abständen für zusätzliche Angaben wie den Stationsnamen.
 
+### Talkgroup-Nummern und Namen
+
+Ab Version 0.2.1 gibt es acht zusätzliche Sensoren pro Hotspot. Für **TS1** und **TS2** gibt es jeweils **Current Talkgroup ID**, **Current Talkgroup Name**, **Last Talkgroup ID** und **Last Talkgroup Name**. Ein Beispiel für eine Standardinstallation ist `sensor.dmr_hotspot_ts1_current_talkgroup_name`. Die gleichen Werte stehen auch als Attribute `talkgroup_id` und `talkgroup_name` am jeweiligen Caller-Sensor. Das Live Caller Board zeigt beispielsweise **TG 262 · Deutschland**.
+
+Die ID ist die auf dem Hotspot verwendete Nummer, bei WPSD-Rewrites also gegebenenfalls samt Netzpräfix. Der Name stammt aus der WPSD-API oder bei Push aus der zugehörigen lokalen Talkgroup-Liste. Für eigene oder umgeschriebene Gruppen lassen sich [lokale Aliase](agent/README.md#talkgroup-namen) hinterlegen. Bei privaten Rufen bleiben die Talkgroup-Sensoren leer. Ist nur die TG-Nummer bekannt, ist allein der Namenssensor leer.
+
 ## Lokal senden
 
 Die [Anleitung für den WPSD-Agent](agent/README.md) beschreibt Installation, TLS und die DMR-Loopback-Konfiguration. Danach unter **Geräte & Dienste → HAM-Radio Hotspot → Konfigurieren** die Agent-URL und den zugehörigen Schlüssel für den jeweiligen Hotspot hinterlegen.

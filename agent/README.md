@@ -20,6 +20,19 @@ Der Agent benötigt Python 3.10 oder höher. Er läuft unter einem unprivilegier
 
 Der Agent liefert den Start und das Ende aus den MMDVMHost-Logzeilen und beendet einen aktiven Ruf auch bei einem vom Host gemeldeten Timeout. Fehlt die Endzeile ganz, verwirft der Agent den aktiven Ruf nach drei Minuten. POCSAG wird angezeigt, wenn MMDVMHost die Aussendung ins Log schreibt. `--activity-log off` schaltet den Live-Stream auf dem jeweiligen Agent ab.
 
+## Talkgroup-Namen
+
+Ab Version 0.2.1 liest der Agent die DMRGateway-Konfiguration aus `/etc/dmrgateway` und die von WPSD bereitgestellten Talkgroup-Listen aus `/usr/local/etc`. Er verwendet die Liste des konfigurierten Primärnetzes und ordnet die üblichen WPSD-Rewrite-Präfixe den passenden Sekundärnetzen zu. Unterstützt sind BrandMeister, die erkannten DMR+-Varianten, SystemX und TGIF mit den jeweiligen WPSD-Listen. Abweichende Pfade lassen sich mit `--dmrgateway-config` und `--talkgroup-directory` angeben.
+
+Eigene Namen oder abweichende Rewrite-Regeln können mit einer lokalen CSV-Datei abgedeckt werden. Standardpfad ist `/etc/wpsd-hotspot-talkgroups.csv`, ein anderer lässt sich mit `--talkgroup-aliases` angeben. Pro Zeile steht die vom Hotspot verwendete Nummer und der gewünschte Name. Ein Alias hat Vorrang vor den WPSD-Listen.
+
+```csv
+9,Lokal
+2000262,Deutschland
+```
+
+Der Agent liest nur vorhandene lokale Dateien und fragt für die Namensauflösung keinen externen Dienst ab. Wenn die DMRGateway-Konfiguration für den Dienstbenutzer unlesbar ist, können Namen direkt als Aliase hinterlegt werden. Die CSV-Datei muss für den Dienstbenutzer lesbar sein.
+
 ## POCSAG
 
 MMDVMHost muss POCSAG und Remote Control am lokalen Port 7642 aktiviert haben. Der von deinem WPSD-System bereits verwendete Aufruf lautet:

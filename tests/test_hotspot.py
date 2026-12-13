@@ -17,6 +17,7 @@ from unittest.mock import patch
 from agent.activity import Activity, ActivityLog
 from agent.dmr import Relay, homebrew_frame, sms_bursts
 from agent.hotspot_agent import Agent, AgentServer
+from agent.talkgroups import Talkgroups
 
 ROOT = Path(__file__).resolve().parents[1]
 package = ModuleType("_wpsd_test")
@@ -33,6 +34,18 @@ def heard(slot, callsign, hourminute, duration):
 
 
 class WPSDTest(unittest.TestCase):
+    def test_talkgroup_fields_preserve_raw_target_and_ignore_private_ids(self):
+        target = "TG 2000262 <span>(BM: TG 262 Deutschland)</span>"
+        data = normalize([
+            {**heard(1, "DG1SR", "11:59:59", ""), "target": target},
+            {**heard(2, "AG0X", "11:59:58", "2.0"), "target": "262"},
+        ], now=NOW)
+        call = data.current[0]
+        self.assertEqual(call.fields["talkgroup"], target)
+        self.assertEqual(call.talkgroup_id, 2000262)
+        self.assertEqual(call.talkgroup_name, "Deutschland")
+        self.assertIsNone(data.last[1].talkgroup_id)
+
     def test_duplex_and_pocsag(self):
         rows = [heard(1, "TEST1", "11:59:59", ""), heard(2, "TEST2", "11:59:58", "2.0"),
                 heard(1, "TEST3", "11:59:55", "4.0"), {"mode": "POCSAG", "callsign": "DAPNET"}]
@@ -103,6 +116,27 @@ class CodecTest(unittest.TestCase):
 
 
 class ActivityTest(unittest.TestCase):
+    def test_wpsd_talkgroup_catalogues_use_the_primary_network_and_routed_id(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            gateway = root / "dmrgateway"
+            aliases = root / "aliases.csv"
+            gateway.write_text(
+                "[General]\nPrimary=4\n[DMR Network 1]\nName=BM_2621\nEnabled=1\n"
+                "[DMR Network 4]\nName=TGIF_Network\nEnabled=1\n",
+            )
+            (root / "groups.txt").write_text('"262: Deutschland",0\n"91: Worldwide",0\n')
+            (root / "TGList_TGIF.txt").write_text('5000262;"TGIF 262"\n')
+            aliases.write_text("9,Lokal\n")
+            lookup = Talkgroups(gateway, root, aliases)
+            self.assertEqual(lookup.annotate({"target": "TG 262"})["talkgroup_name"], "TGIF 262")
+            routed = lookup.annotate({"target": "TG 2000262"})
+            self.assertEqual(routed["talkgroup_name"], "Deutschland")
+            self.assertEqual(routed["talkgroup_network"], "BrandMeister")
+            self.assertEqual(lookup.annotate({"target": "TG 9"})["talkgroup_name"], "Lokal")
+            self.assertNotIn("talkgroup_name", lookup.annotate({"target": "TG 91"}))
+            self.assertNotIn("talkgroup_name", lookup.annotate({"target": "262"}))
+
     def test_duplex_starts_ends_timeouts_and_paging(self):
         state = Activity()
         lines = [
@@ -159,7 +193,10 @@ class ActivityTest(unittest.TestCase):
         with TemporaryDirectory() as directory:
             path = Path(directory) / "MMDVM-2026-12-11.log"
             path.touch()
-            activity = ActivityLog(directory)
+            aliases = Path(directory) / "aliases.csv"
+            aliases.write_text("262,Deutschland\n")
+            talkgroups = Talkgroups(Path(directory) / "missing", directory, aliases)
+            activity = ActivityLog(directory, talkgroups)
             agent = Agent("a" * 32, None, 7642, activity=activity)
             try:
                 revision, initial = activity.wait(0, timeout=2)
@@ -190,7 +227,9 @@ class ActivityTest(unittest.TestCase):
                         stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
                         start = time.monotonic()
                         path.write_text(f"M: {stamp}.000 DMR Slot 1, received RF voice header from DG1SR to TG 262\n")
-                        self.assertEqual(read_snapshot()["current"][0]["callsign"], "DG1SR")
+                        current = read_snapshot()["current"][0]
+                        self.assertEqual(current["callsign"], "DG1SR")
+                        self.assertEqual(current["talkgroup_name"], "Deutschland")
                         self.assertLess(time.monotonic() - start, 2)
                         rotated = Path(directory) / "MMDVM-2026-12-12.log"
                         rotated.write_text(f"M: {stamp}.900 DMR Slot 1, received RF end of voice transmission, 0.9 seconds\n")

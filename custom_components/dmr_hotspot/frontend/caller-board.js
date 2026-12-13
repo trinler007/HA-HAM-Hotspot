@@ -270,6 +270,8 @@ function timeslot(number, current, last, words, formatTime, language) {
   const source = sourceLabel(call?.source, words);
   const country = countryDisplay(call, language, words);
   const identity = [valueOf(call?.name), country.name].filter(Boolean);
+  const tgName = valueOf(call?.talkgroup_name);
+  const target = tgName && call?.talkgroup_id ? "TG " + call.talkgroup_id + " · " + tgName : call?.talkgroup;
   return '<section class="slot ' + phase + '" aria-labelledby="slot-' + number + '">'
     + '<header><h3 id="slot-' + number + '">DMR <span>TS' + number + '</span></h3>'
     + '<span class="phase"><i aria-hidden="true"></i>' + phaseText + '</span></header>'
@@ -277,7 +279,7 @@ function timeslot(number, current, last, words, formatTime, language) {
     + escapeHTML(call?.callsign ?? words.noCall) + "</p>" + flag(country) + "</div>"
     + (identity.length ? '<p class="operator">' + identity.map(escapeHTML).join(" · ") + "</p>" : "")
     + "</div><dl>"
-    + datum(words.target, call?.talkgroup)
+    + datum(words.target, target)
     + datum(words.source, source)
     + (current && started !== null ? datum(words.duration, "", started) : datum(words.duration, seconds))
     + datum(words.loss, call?.loss)

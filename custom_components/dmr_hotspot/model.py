@@ -2,12 +2,15 @@
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
+from html import unescape
 import re
 
 from .dxcc_prefixes import country_from_callsign
 
 SLOT_RE = re.compile(r"DMR\s+(?:SLOT\s*|TS\s*)?([12])", re.IGNORECASE)
 ACTIVE_MAX_AGE = timedelta(minutes=3)
+GROUP_TARGET = re.compile(r"TG\s*([0-9]{1,8})(?![0-9])(?:\b|$)(.*)", re.IGNORECASE)
+GROUP_NETWORK = re.compile(r"([\w+.-]{1,24})\s*:\s*(?:TG\s*[0-9]+\s+)?(.+)", re.IGNORECASE)
 CALL_FIELDS = {
     "callsign": ("callsign",),
     "name": ("name",),
@@ -49,6 +52,28 @@ def country_text(value):
     return None
 
 
+def _talkgroup(row, target):
+    """Extract the on-air group ID and optional label without rewriting the legacy target."""
+    identifier = text(row.get("talkgroup_id")) or text(row.get("tg_id"))
+    clean_target = " ".join(re.sub(r"<[^>]*>", " ", unescape(target or "")).split())
+    group = GROUP_TARGET.fullmatch(clean_target)
+    if group and identifier is None:
+        identifier = group[1]
+    if identifier is None or not re.fullmatch(r"[0-9]{1,8}", identifier):
+        return None, None, None
+    group_id = int(identifier)
+    if not 1 <= group_id <= 16777215:
+        return None, None, None
+    explicit = text(row.get("talkgroup_name")) or text(row.get("tg_name"))
+    network = text(row.get("talkgroup_network")) or text(row.get("network"))
+    tail = group[2].strip(" ():-–—") if group else ""
+    if annotation := GROUP_NETWORK.fullmatch(tail):
+        network = network or annotation[1]
+        tail = annotation[2]
+    name = explicit or text(tail)
+    return group_id, name[:255] if name else None, network
+
+
 @dataclass(frozen=True)
 class Call:
     """One WPSD API record."""
@@ -59,6 +84,9 @@ class Call:
     completed: bool
     country_code: str | None = None
     country_inferred: bool = False
+    talkgroup_id: int | None = None
+    talkgroup_name: str | None = None
+    talkgroup_network: str | None = None
 
     @property
     def callsign(self):
@@ -72,6 +100,12 @@ class Call:
             attributes["country_code"] = self.country_code
             if self.country_inferred:
                 attributes["country_inferred"] = True
+        if self.talkgroup_id is not None:
+            attributes["talkgroup_id"] = self.talkgroup_id
+            if self.talkgroup_name:
+                attributes["talkgroup_name"] = self.talkgroup_name
+            if self.talkgroup_network:
+                attributes["talkgroup_network"] = self.talkgroup_network
         return attributes
 
 
@@ -145,7 +179,8 @@ def normalize(raw, previous=None, now=None):
         inferred = not code and slot is not None
         if inferred:
             code = country_from_callsign(fields["callsign"])
-        calls.append(Call(fields, slot, started, completed, code, bool(inferred and code)))
+        tg = _talkgroup(row, fields["talkgroup"]) if slot is not None else (None, None, None)
+        calls.append(Call(fields, slot, started, completed, code, bool(inferred and code), *tg))
 
     current = []
     last = []
@@ -221,10 +256,18 @@ def merge_activity(base, activity):
         fields = dict(call.fields)
         for key in ("name", "country"):
             fields[key] = matching.fields[key] or fields[key]
+        call = replace(call, fields=fields)
         if matching.country_code and not matching.country_inferred:
-            return replace(call, fields=fields, country_code=matching.country_code,
-                           country_inferred=False)
-        return replace(call, fields=fields)
+            call = replace(call, country_code=matching.country_code, country_inferred=False)
+        if (
+            call.talkgroup_id is not None and call.talkgroup_id == matching.talkgroup_id
+            and call.talkgroup_name is None and matching.talkgroup_name
+            and not (call.talkgroup_network and matching.talkgroup_network
+                     and call.talkgroup_network != matching.talkgroup_network)
+        ):
+            call = replace(call, talkgroup_name=matching.talkgroup_name,
+                           talkgroup_network=matching.talkgroup_network or call.talkgroup_network)
+        return call
 
     current = tuple(enrich(call) for call in activity.current)
     last = tuple(_newest(enrich(live), api) for live, api in zip(activity.last, base.last))

@@ -114,8 +114,9 @@ class Activity:
 class ActivityLog:
     """One file follower shared by all authenticated activity subscribers."""
 
-    def __init__(self, path):
+    def __init__(self, path, talkgroups=None):
         self.path = Path(path)
+        self.talkgroups = talkgroups
         self._stop = threading.Event()
         self._changed = threading.Condition()
         self._revision = 0
@@ -191,7 +192,14 @@ class ActivityLog:
                             stream.seek(0)
                         self._read(stream, state)
                         state.expire(time.time())
-                        self._publish(state.snapshot())
+                        snapshot = state.snapshot()
+                        if self.talkgroups is not None:
+                            for key in ("current", "last"):
+                                snapshot[key] = [
+                                    self.talkgroups.annotate(record) if record is not None else None
+                                    for record in snapshot[key]
+                                ]
+                        self._publish(snapshot)
                         error_reported = False
                 except OSError as err:
                     if not error_reported:

@@ -33,15 +33,21 @@ async def async_setup_entry(hass, entry, async_add_entities):
             None,
         ))
     for slot in (1, 2):
-        for state, label in (("current", "Current Caller"), ("last", "Last Caller")):
+        for state, label in (("current", "Current"), ("last", "Last")):
             def slot_call(data, slot=slot, state=state):
                 return getattr(data, state)[slot - 1]
 
             specs.append((
-                f"ts{slot}_{state}_caller", f"TS{slot} {label}",
+                f"ts{slot}_{state}_caller", f"TS{slot} {label} Caller",
                 lambda data, get=slot_call: get(data).callsign if get(data) else None,
                 slot_call,
             ))
+            for key, name in (("talkgroup_id", "Talkgroup ID"), ("talkgroup_name", "Talkgroup Name")):
+                specs.append((
+                    f"ts{slot}_{state}_{key}", f"TS{slot} {label} {name}",
+                    lambda data, get=slot_call, attr=key: getattr(get(data), attr, None),
+                    None,
+                ))
     async_add_entities(HotspotSensor(entry, *spec) for spec in specs)
 
 

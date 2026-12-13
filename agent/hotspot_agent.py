@@ -16,6 +16,7 @@ import threading
 
 from .activity import ActivityLog
 from .dmr import Relay
+from .talkgroups import Talkgroups
 
 _LOGGER = logging.getLogger(__name__)
 MAX_REQUEST_BYTES = 4096
@@ -212,6 +213,9 @@ def main():
         "--activity-log", default="/var/log/pi-star",
         help="MMDVMHost log file or directory (default: /var/log/pi-star; 'off' disables live activity)",
     )
+    parser.add_argument("--dmrgateway-config", default="/etc/dmrgateway")
+    parser.add_argument("--talkgroup-directory", default="/usr/local/etc")
+    parser.add_argument("--talkgroup-aliases", default="/etc/wpsd-hotspot-talkgroups.csv")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     token = os.environ.get("WPSD_AGENT_TOKEN", "")
@@ -241,7 +245,9 @@ def main():
         except ValueError as err:
             parser.error(str(err))
         if args.activity_log != "off":
-            activity = ActivityLog(args.activity_log)
+            talkgroups = Talkgroups(args.dmrgateway_config, args.talkgroup_directory,
+                                    args.talkgroup_aliases)
+            activity = ActivityLog(args.activity_log, talkgroups)
         agent = Agent(token, shutil.which(args.remote_command), args.pocsag_port, relay, activity)
         with AgentServer((args.bind, args.port), agent, tls) as server:
             def stop(signum, frame):
