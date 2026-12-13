@@ -41,7 +41,7 @@ entity_prefix: sensor.dmr_hotspot
 
 Für einen weiteren Hotspot eine zweite Karte mit dem Präfix seiner Entitäten erstellen. Wenn die Entitäten individuell umbenannt wurden, können ihre IDs unter `entities` angegeben werden. Die Schlüssel sind `status`, `ts1_current`, `ts1_last`, `ts2_current`, `ts2_last` und `pocsag`.
 
-Wenn nach einem Update bereits geladene Dashboard-Dateien weiterverwendet werden, die vorhandene Ressourcen-URL auf `/ham-radio-hotspot/caller-board.js?v=0.1.4` ändern und das Dashboard neu laden.
+Wenn nach einem Update bereits geladene Dashboard-Dateien weiterverwendet werden, die vorhandene Ressourcen-URL auf `/ham-radio-hotspot/caller-board.js?v=0.2.2` ändern und das Dashboard neu laden.
 
 ### Live-Übertragung vom Hotspot
 
@@ -51,7 +51,7 @@ Im Statussensor zeigt `activity_update: push` an, dass Live-Ereignisse ankommen.
 
 ### Talkgroup-Nummern und Namen
 
-Ab Version 0.2.1 gibt es acht zusätzliche Sensoren pro Hotspot. Für **TS1** und **TS2** gibt es jeweils **Current Talkgroup ID**, **Current Talkgroup Name**, **Last Talkgroup ID** und **Last Talkgroup Name**. Ein Beispiel für eine Standardinstallation ist `sensor.dmr_hotspot_ts1_current_talkgroup_name`. Die gleichen Werte stehen auch als Attribute `talkgroup_id` und `talkgroup_name` am jeweiligen Caller-Sensor. Das Live Caller Board zeigt beispielsweise **TG 262 · Deutschland**.
+Ab Version 0.2.1 gibt es acht zusätzliche Sensoren pro Hotspot. Für **TS1** und **TS2** gibt es jeweils **Current Talkgroup ID**, **Current Talkgroup Name**, **Last Talkgroup ID** und **Last Talkgroup Name**. Das [Dual-Hat-Beispiel](examples/dual-hat.yaml) bindet alle acht Entitäten direkt ein. Das Live Caller Board zeigt ID und Name pro Zeitschlitz in einer eigenen Zeile und ergänzt während eines aktiven Rufs die Talkgroup des zuvor abgeschlossenen Rufs. Dafür nutzt es die Attribute `talkgroup_id` und `talkgroup_name` der vorhandenen Caller-Sensoren.
 
 Die ID ist die auf dem Hotspot verwendete Nummer, bei WPSD-Rewrites also gegebenenfalls samt Netzpräfix. Der Name stammt aus der WPSD-API oder bei Push aus der zugehörigen lokalen Talkgroup-Liste. Für eigene oder umgeschriebene Gruppen lassen sich [lokale Aliase](agent/README.md#talkgroup-namen) hinterlegen. Bei privaten Rufen bleiben die Talkgroup-Sensoren leer. Ist nur die TG-Nummer bekannt, ist allein der Namenssensor leer.
 

@@ -12,21 +12,29 @@ cards:
         entities:
           - entity: sensor.dmr_hotspot_ts1_current_caller
             name: Aktueller Ruf
+          - entity: sensor.dmr_hotspot_ts1_current_talkgroup_id
+            name: Aktuelle TG-Nummer
+          - entity: sensor.dmr_hotspot_ts1_current_talkgroup_name
+            name: Aktueller TG-Name
           - entity: sensor.dmr_hotspot_ts1_last_caller
             name: Letzter Ruf
-          - type: attribute
-            entity: sensor.dmr_hotspot_ts1_last_caller
-            attribute: talkgroup
-            name: Letztes Ziel
+          - entity: sensor.dmr_hotspot_ts1_last_talkgroup_id
+            name: Letzte TG-Nummer
+          - entity: sensor.dmr_hotspot_ts1_last_talkgroup_name
+            name: Letzter TG-Name
       - type: entities
         title: DMR TS2
         entities:
           - entity: sensor.dmr_hotspot_ts2_current_caller
             name: Aktueller Ruf
+          - entity: sensor.dmr_hotspot_ts2_current_talkgroup_id
+            name: Aktuelle TG-Nummer
+          - entity: sensor.dmr_hotspot_ts2_current_talkgroup_name
+            name: Aktueller TG-Name
           - entity: sensor.dmr_hotspot_ts2_last_caller
             name: Letzter Ruf
-          - type: attribute
-            entity: sensor.dmr_hotspot_ts2_last_caller
-            attribute: talkgroup
-            name: Letztes Ziel
+          - entity: sensor.dmr_hotspot_ts2_last_talkgroup_id
+            name: Letzte TG-Nummer
+          - entity: sensor.dmr_hotspot_ts2_last_talkgroup_name
+            name: Letzter TG-Name
 

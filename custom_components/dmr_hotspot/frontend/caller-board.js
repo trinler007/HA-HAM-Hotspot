@@ -143,10 +143,24 @@ h2 { font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
 .operator { color: var(--board-ink); margin-top: 7px; overflow-wrap: anywhere; }
 dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 14px; }
 .slot dl:not(:empty) { border-top: 1px solid #544739; padding-top: 12px; }
+.talkgroup {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  border: 1px solid #544739;
+  border-radius: 6px;
+}
+.talkgroup-id { color: var(--board-amber); font: 650 14px/1.35 var(--board-mono); }
+.talkgroup-name { color: var(--board-ink); font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.talkgroup-network { color: var(--board-muted); font-size: 12px; overflow-wrap: anywhere; }
 dt { color: var(--board-muted); font-size: 12px; }
 dd { font: 550 14px/1.35 var(--board-mono); margin-top: 3px; overflow-wrap: anywhere; }
 footer { color: var(--board-muted); margin-top: 12px; font-size: 12px; }
 footer b { color: var(--board-ink); font-family: var(--board-mono); margin-inline-start: 4px; overflow-wrap: anywhere; }
+footer .last-target { display: inline-block; margin-inline-start: 8px; overflow-wrap: anywhere; }
 .pager {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -270,23 +284,33 @@ function timeslot(number, current, last, words, formatTime, language) {
   const source = sourceLabel(call?.source, words);
   const country = countryDisplay(call, language, words);
   const identity = [valueOf(call?.name), country.name].filter(Boolean);
+  const tgId = valueOf(call?.talkgroup_id);
   const tgName = valueOf(call?.talkgroup_name);
-  const target = tgName && call?.talkgroup_id ? "TG " + call.talkgroup_id + " · " + tgName : call?.talkgroup;
+  const tgNetwork = valueOf(call?.talkgroup_network);
+  const group = tgId ? '<p class="talkgroup"><span class="talkgroup-id">TG ' + escapeHTML(tgId)
+    + "</span>" + (tgName ? '<span class="talkgroup-name">' + escapeHTML(tgName) + "</span>" : "")
+    + (tgNetwork ? '<span class="talkgroup-network">' + escapeHTML(tgNetwork) + "</span>" : "")
+    + "</p>" : "";
+  const lastId = valueOf(last?.talkgroup_id);
+  const lastName = valueOf(last?.talkgroup_name);
+  const lastTarget = lastId ? "TG " + lastId + (lastName ? " · " + lastName : "") : valueOf(last?.talkgroup);
   return '<section class="slot ' + phase + '" aria-labelledby="slot-' + number + '">'
     + '<header><h3 id="slot-' + number + '">DMR <span>TS' + number + '</span></h3>'
     + '<span class="phase"><i aria-hidden="true"></i>' + phaseText + '</span></header>'
     + '<div class="identity"><div class="call-heading"><p class="callsign' + (call ? "" : " empty") + '">'
     + escapeHTML(call?.callsign ?? words.noCall) + "</p>" + flag(country) + "</div>"
     + (identity.length ? '<p class="operator">' + identity.map(escapeHTML).join(" · ") + "</p>" : "")
-    + "</div><dl>"
-    + datum(words.target, target)
+    + "</div>" + group + "<dl>"
+    + (tgId ? "" : datum(words.target, call?.talkgroup))
     + datum(words.source, source)
     + (current && started !== null ? datum(words.duration, "", started) : datum(words.duration, seconds))
     + datum(words.loss, call?.loss)
     + datum("BER", valueOf(call?.ber) ? valueOf(call.ber).replace(/%$/, "") + " %" : "")
     + (!current ? datum(words.heard, formatTime(started)) : "")
     + "</dl>"
-    + (current && last ? '<footer>' + words.last + ' <b>' + escapeHTML(last.callsign) + '</b></footer>' : "")
+    + (current && last ? '<footer>' + words.last + ' <b>' + escapeHTML(last.callsign) + '</b>'
+      + (lastTarget ? '<span class="last-target">' + escapeHTML(lastTarget) + "</span>" : "")
+      + "</footer>" : "")
     + "</section>";
 }
 
