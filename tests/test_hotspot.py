@@ -24,6 +24,7 @@ package = ModuleType("_wpsd_test")
 package.__path__ = [str(ROOT / "custom_components" / "dmr_hotspot")]
 sys.modules[package.__name__] = package
 model = importlib.import_module("_wpsd_test.model")
+talkgroup_dashboard = importlib.import_module("_wpsd_test.talkgroup_dashboard")
 normalize = model.normalize
 NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
 
@@ -34,6 +35,34 @@ def heard(slot, callsign, hourminute, duration):
 
 
 class WPSDTest(unittest.TestCase):
+    def test_dashboard_fills_bare_talkgroups_and_respects_hotspot_aliases(self):
+        names = talkgroup_dashboard.parse_dashboard_names("""
+            <table>
+              <tr><td>12:01</td><td>DG1SR</td><td>DE</td><td>DMR TS1</td>
+                <td>TG 262 <span class='noMob'>(BM: Deutschland)</span></td></tr>
+              <tr><td>12:00</td><td>AG0X</td><td>US</td><td>DMR Slot 2</td>
+                <td>TG 2628 <span>(BM: Bayern &amp; Umgebung)</span></td></tr>
+              <tr><td>DMR TS1</td><td>Private Call to 262</td></tr>
+              <tr><td>DMR TS1</td><td>TG 91</td></tr>
+              <tr><td>DMR TS2</td><td>TG 262 <span>(BM: Older name)</span></td></tr>
+              <tr><td>NXDN</td><td>TG 12 <span>(Other mode)</span></td></tr>
+            </table>
+        """)
+        self.assertEqual(names, {262: ("Deutschland", "BM"), 2628: ("Bayern & Umgebung", "BM")})
+        calls = normalize([
+            {**heard(1, "DG1SR", "11:59:59", ""), "target": "TG 262"},
+            {**heard(2, "AG0X", "11:59:58", "2.0"), "target": "TG 2628"},
+        ], now=NOW)
+        resolved = talkgroup_dashboard.with_talkgroup_names(calls, {}, names, "dashboard")
+        self.assertEqual(resolved.current[0].talkgroup_name, "Deutschland")
+        self.assertEqual(resolved.last[1].talkgroup_name, "Bayern & Umgebung")
+        self.assertEqual(resolved.current[0].fields["talkgroup"], "TG 262")
+        overrides = talkgroup_dashboard.parse_aliases("262,Deutschland\n2628=Bayern")
+        resolved = talkgroup_dashboard.with_talkgroup_names(resolved, overrides, names, "dashboard")
+        self.assertEqual(resolved.last[1].talkgroup_name, "Bayern")
+        with self.assertRaises(ValueError):
+            talkgroup_dashboard.parse_aliases("unbekannt")
+
     def test_talkgroup_fields_preserve_raw_target_and_ignore_private_ids(self):
         target = "TG 2000262 <span>(BM: TG 262 Deutschland)</span>"
         data = normalize([

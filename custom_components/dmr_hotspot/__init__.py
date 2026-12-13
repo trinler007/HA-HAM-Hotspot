@@ -77,6 +77,7 @@ async def async_setup_entry(hass, entry):
         entry.options.get(CONF_AGENT_URL, ""), entry.options.get(CONF_AGENT_TOKEN, ""),
     )
     coordinator = HotspotCoordinator(hass, entry, client)
+    entry.async_on_unload(coordinator.cancel_talkgroup_lookup)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

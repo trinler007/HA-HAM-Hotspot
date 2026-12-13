@@ -9,7 +9,15 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from .api import HotspotClient, HotspotError, base_url
-from .const import CONF_AGENT_TOKEN, CONF_AGENT_URL, CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import (
+    CONF_AGENT_TOKEN,
+    CONF_AGENT_URL,
+    CONF_SCAN_INTERVAL,
+    CONF_TALKGROUP_ALIASES,
+    DEFAULT_SCAN_INTERVAL,
+    DOMAIN,
+)
+from .talkgroup_dashboard import parse_aliases
 
 
 class HotspotConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -54,9 +62,15 @@ class HotspotOptions(config_entries.OptionsFlowWithReload):
 
     async def async_step_init(self, user_input=None):
         errors = {}
+        options = self.config_entry.options
         if user_input is not None:
             agent_url = user_input.get(CONF_AGENT_URL, "").strip()
             token = user_input.get(CONF_AGENT_TOKEN, "").strip()
+            aliases = user_input.get(CONF_TALKGROUP_ALIASES, "").strip()
+            try:
+                parse_aliases(aliases)
+            except ValueError:
+                errors[CONF_TALKGROUP_ALIASES] = "invalid_talkgroup_aliases"
             if token and not agent_url:
                 errors[CONF_AGENT_URL] = "invalid_url"
             elif agent_url:
@@ -68,21 +82,22 @@ class HotspotOptions(config_entries.OptionsFlowWithReload):
                     except ValueError:
                         errors[CONF_AGENT_URL] = "invalid_url"
                     else:
-                        client = HotspotClient(
-                            async_get_clientsession(self.hass),
-                            self.config_entry.data[CONF_URL], agent_url, token,
-                        )
-                        try:
-                            await client.agent_request("capabilities")
-                        except HotspotError:
-                            errors["base"] = "agent_unavailable"
+                        if (agent_url, token) != (options.get(CONF_AGENT_URL), options.get(CONF_AGENT_TOKEN)):
+                            client = HotspotClient(
+                                async_get_clientsession(self.hass),
+                                self.config_entry.data[CONF_URL], agent_url, token,
+                            )
+                            try:
+                                await client.agent_request("capabilities")
+                            except HotspotError:
+                                errors["base"] = "agent_unavailable"
             if not errors:
                 return self.async_create_entry(title="", data={
                     CONF_SCAN_INTERVAL: user_input[CONF_SCAN_INTERVAL],
                     CONF_AGENT_URL: agent_url,
                     CONF_AGENT_TOKEN: token,
+                    CONF_TALKGROUP_ALIASES: aliases,
                 })
-        options = self.config_entry.options
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema({
@@ -92,6 +107,8 @@ class HotspotOptions(config_entries.OptionsFlowWithReload):
                 vol.Optional(CONF_AGENT_URL, default=options.get(CONF_AGENT_URL, "")): str,
                 vol.Optional(CONF_AGENT_TOKEN, default=options.get(CONF_AGENT_TOKEN, "")):
                     TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+                vol.Optional(CONF_TALKGROUP_ALIASES, default=options.get(CONF_TALKGROUP_ALIASES, "")):
+                    TextSelector(TextSelectorConfig(multiline=True)),
             }),
             errors=errors,
         )

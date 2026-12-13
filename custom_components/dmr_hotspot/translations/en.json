@@ -24,14 +24,16 @@
         "data": {
           "scan_interval": "Poll interval in seconds",
           "agent_url": "Transmit agent base URL",
-          "agent_token": "Transmit agent token"
+          "agent_token": "Transmit agent token",
+          "talkgroup_aliases": "Talkgroup aliases (one ID,Name per line)"
         }
       }
     },
     "error": {
       "invalid_url": "Enter a valid agent base URL.",
       "missing_token": "Enter the transmit agent token.",
-      "agent_unavailable": "Could not authenticate to the transmit agent."
+      "agent_unavailable": "Could not authenticate to the transmit agent.",
+      "invalid_talkgroup_aliases": "Enter a talkgroup ID and name per line, for example 262,Deutschland."
     }
   }
 }

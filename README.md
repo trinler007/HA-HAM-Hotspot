@@ -55,6 +55,15 @@ Ab Version 0.2.1 gibt es acht zusätzliche Sensoren pro Hotspot. Für **TS1** un
 
 Die ID ist die auf dem Hotspot verwendete Nummer, bei WPSD-Rewrites also gegebenenfalls samt Netzpräfix. Der Name stammt aus der WPSD-API oder bei Push aus der zugehörigen lokalen Talkgroup-Liste. Für eigene oder umgeschriebene Gruppen lassen sich [lokale Aliase](agent/README.md#talkgroup-namen) hinterlegen. Bei privaten Rufen bleiben die Talkgroup-Sensoren leer. Ist nur die TG-Nummer bekannt, ist allein der Namenssensor leer.
 
+Ab Version 0.2.3 fragt Home Assistant bei fehlenden Namen zusätzlich die lokale WPSD-Aktivitätstabelle ab. Dafür muss im WPSD-Dashboard **Display TG Names** aktiv sein, sofern das jeweilige Gerät den Schalter anbietet. Ein älterer Push-Agent kann dabei weiterlaufen. `talkgroup_lookup` am Statussensor zeigt nach dem Abruf `dashboard` bei mindestens einem gefundenen Namen, `no_names` bei einer Tabelle ohne Namen oder `unavailable` bei einem fehlgeschlagenen Abruf.
+
+Alternativ lassen sich unter **Geräte & Dienste → HAM-Radio Hotspot → Konfigurieren** Talkgroup-Aliase pro Hotspot hinterlegen. Sie haben Vorrang. Beispiel für BrandMeister Deutschland:
+
+```text
+262,Deutschland
+2628,Bayern
+```
+
 ## Lokal senden
 
 Die [Anleitung für den WPSD-Agent](agent/README.md) beschreibt Installation, TLS und die DMR-Loopback-Konfiguration. Danach unter **Geräte & Dienste → HAM-Radio Hotspot → Konfigurieren** die Agent-URL und den zugehörigen Schlüssel für den jeweiligen Hotspot hinterlegen.

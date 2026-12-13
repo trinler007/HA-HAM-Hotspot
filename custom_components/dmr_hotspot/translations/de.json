@@ -24,14 +24,16 @@
         "data": {
           "scan_interval": "Abfrageintervall in Sekunden",
           "agent_url": "Basisadresse des Sende-Agents",
-          "agent_token": "Schlüssel des Sende-Agents"
+          "agent_token": "Schlüssel des Sende-Agents",
+          "talkgroup_aliases": "Talkgroup-Aliase (je Zeile Nummer,Name)"
         }
       }
     },
     "error": {
       "invalid_url": "Gib eine gültige Basisadresse des Sende-Agents ein.",
       "missing_token": "Gib den Schlüssel des Sende-Agents ein.",
-      "agent_unavailable": "Der Sende-Agent ist nicht erreichbar oder hat den Schlüssel abgelehnt."
+      "agent_unavailable": "Der Sende-Agent ist nicht erreichbar oder hat den Schlüssel abgelehnt.",
+      "invalid_talkgroup_aliases": "Trage pro Zeile eine Talkgroup-Nummer und einen Namen ein, zum Beispiel 262,Deutschland."
     }
   }
 }

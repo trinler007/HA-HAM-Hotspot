@@ -80,7 +80,10 @@ class HotspotSensor(CoordinatorEntity, SensorEntity):
     def extra_state_attributes(self):
         """Expose metadata for the selected caller."""
         if self._key == "status":
-            return {"activity_update": self.coordinator.data.activity_update}
+            return {
+                "activity_update": self.coordinator.data.activity_update,
+                "talkgroup_lookup": self.coordinator.data.talkgroup_lookup,
+            }
         if self._call_fn is not None and (call := self._call_fn(self.coordinator.data)):
             return call.attributes()
         return None

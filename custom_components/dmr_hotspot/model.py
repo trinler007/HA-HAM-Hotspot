@@ -120,6 +120,7 @@ class Snapshot:
     pocsag: Call | None
     temperature: float | None
     activity_update: str = "poll"
+    talkgroup_lookup: str = "not_requested"
 
 
 def normalize(raw, previous=None, now=None):
